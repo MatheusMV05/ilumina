@@ -13,7 +13,7 @@ constexpr uint32_t TASK_PERIOD_MS = 50;
 constexpr BaseType_t NETWORK_CORE = 0;  // o loop do Arduino roda no núcleo 1
 
 // Cópia da mensagem fora do lock: publicar pode demorar e não pode segurar o loop principal
-char sendBuffer[Config::DASHBOARD_JSON_SIZE];
+char sendBuffer[Config::STATE_JSON_SIZE];
 constexpr size_t MAX_COMMAND_BYTES = 256;
 
 const WifiNetwork NETWORKS[] = WIFI_NETWORKS;
@@ -49,20 +49,9 @@ void ConnectivityManager::begin(CommandInbox &commands) {
   configured = networks > 0;
   mqttEnabled = configured && MQTT_ENABLED && strlen(MQTT_HOST) > 0;
 
-  // Rede própria do dashboard: funciona com ou sem roteador
-  if (DASHBOARD_ENABLED) {
-    WiFi.mode(configured ? WIFI_AP_STA : WIFI_AP);
-    apActive = WiFi.softAP(DASHBOARD_AP_SSID, DASHBOARD_AP_PASSWORD);
-    if (apActive) {
-      Serial.printf("[WEB] Rede \"%s\" ativa. Dashboard: http://%s\n", DASHBOARD_AP_SSID,
-                    WiFi.softAPIP().toString().c_str());
-    } else {
-      Serial.println("[WEB] Falha ao criar a rede do dashboard");
-    }
-  }
+  WiFi.mode(configured ? WIFI_STA : WIFI_OFF);
 
   if (!configured) {
-    if (!apActive) WiFi.mode(WIFI_OFF);
     Serial.println("[WIFI] Sem credenciais: operando em MODO LOCAL");
     return;
   }
@@ -90,7 +79,6 @@ void ConnectivityManager::begin(CommandInbox &commands) {
 
   lock = xSemaphoreCreateMutex();
 
-  if (!DASHBOARD_ENABLED) WiFi.mode(WIFI_STA);
   // A primeira tentativa acontece já na tarefa de rede, sem atrasar o boot
   Serial.printf("[WIFI] Procurando %u rede(s) conhecida(s)...\n", networks);
   wifiStartMs = millis();

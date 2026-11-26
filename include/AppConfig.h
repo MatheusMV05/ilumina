@@ -45,15 +45,6 @@ struct WifiNetwork {
   const char *password;
 };
 // Dashboard web: rede própria do ESP32 (sempre disponível, mesmo sem roteador)
-#ifndef DASHBOARD_ENABLED
-#define DASHBOARD_ENABLED true
-#endif
-#ifndef DASHBOARD_AP_SSID
-#define DASHBOARD_AP_SSID "Iluminacao-IoT"
-#endif
-#ifndef DASHBOARD_AP_PASSWORD
-#define DASHBOARD_AP_PASSWORD "iluminacao123"  // mínimo de 8 caracteres
-#endif
 
 // Todos os parâmetros ajustáveis do firmware ficam aqui.
 // Valores marcados com "calibrar" são pontos de partida, não medições.
@@ -208,7 +199,6 @@ constexpr uint32_t DIAG_PAGE_MS = 3000;
 constexpr uint32_t STREET_PASSAGE_GAP_MS = 3000;      // sem movimento por esse tempo = próxima é outra passagem
 constexpr float STREET_LOUD_DB = 12.0f;               // acima do silêncio: conta como "som alto"
 constexpr uint32_t STREET_SAVE_INTERVAL_MS = 600000;  // grava na flash a cada 10 min (poupa a memória)
-constexpr uint32_t STREET_JSON_INTERVAL_MS = 5000;
 constexpr size_t STREET_JSON_SIZE = 4096;
 
 // ---------- Rede ----------
@@ -225,13 +215,10 @@ constexpr const char *NTP_SERVER_2 = "time.google.com";
 constexpr uint32_t NTP_WAIT_LOG_MS = 5000;
 constexpr int64_t CLOCK_VALID_AFTER_S = 1704067200;  // 01/01/2024
 constexpr unsigned long TLS_HANDSHAKE_TIMEOUT_S = 10;
-// Estado completo enviado ao hub: o painel remoto atualiza nesse ritmo
-constexpr uint32_t HUB_STATE_INTERVAL_MS = 1000;
+// Ritmo de state/street: lib/HubProtocol (rápido só com o painel do hub aberto)
 
-// ---------- Dashboard ----------
-constexpr uint32_t DASHBOARD_STATE_INTERVAL_MS = 500;
-constexpr size_t DASHBOARD_JSON_SIZE = 8192;  // ~5,4 KB em uso com os 4 LEDs
-constexpr uint16_t DASHBOARD_PORT = 80;
-static_assert(MQTT_BUFFER_SIZE > DASHBOARD_JSON_SIZE, "o tópico state precisa caber no buffer MQTT");
+// ---------- Estado para o hub ----------
+constexpr size_t STATE_JSON_SIZE = 8192;  // ~5,4 KB em uso com os 4 LEDs
+static_assert(MQTT_BUFFER_SIZE > STATE_JSON_SIZE, "o tópico state precisa caber no buffer MQTT");
 
 }  // namespace Config

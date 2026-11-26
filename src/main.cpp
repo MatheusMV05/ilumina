@@ -8,8 +8,8 @@
 #include "Calibration.h"
 #include "CommandInbox.h"
 #include "ConnectivityManager.h"
-#include "DashboardServer.h"
 #include "Diagnostics.h"
+#include "HubProtocol.h"
 #include "LampMonitor.h"
 #include "DisplayManager.h"
 #include "LightingController.h"
@@ -25,22 +25,24 @@ LightingController lighting;
 DisplayManager display;
 Diagnostics diagnostics;
 ConnectivityManager network;
-DashboardServer dashboard;
 SensorValidator validator;
 Calibration calibration;
 StreetStats street;
 LampMonitor lamps;
 CommandInbox inbox;
 
-char jsonBuffer[Config::DASHBOARD_JSON_SIZE];
+char jsonBuffer[Config::STATE_JSON_SIZE];
 char streetBuffer[Config::STREET_JSON_SIZE];
 
 uint32_t lastSerialLogMs = 0;
 uint32_t lastTelemetryMs = 0;
 uint32_t lastStatusMs = 0;
-uint32_t lastDashboardMs = 0;
 uint32_t lastStreetJsonMs = 0;
 uint32_t lastHubStateMs = 0;
+// Último {"type":"watch"} do painel do hub; escrito pela tarefa de rede
+volatile uint32_t lastWatchMs = 0;
+volatile bool everWatched = false;
+bool wasWatched = false;
 bool mqttWasConnected = false;
 bool streetClockSet = false;
 
@@ -82,7 +84,10 @@ void setup() {
   inbox.begin();
   network.begin(inbox);
   street.begin();
-  dashboard.begin(inbox);
+  network.onWatch([](uint32_t ms) {
+    lastWatchMs = ms;
+    everWatched = true;
+  });
 
   diagnostics.attachLamps(lamps);
   diagnostics.runBootSequence(sensors, lighting, display, network, validator, oledFound,
@@ -159,17 +164,6 @@ void loop() {
     logState(snapshot);
   }
 
-  if (DASHBOARD_ENABLED && due(lastDashboardMs, Config::DASHBOARD_STATE_INTERVAL_MS, now)) {
-    buildDashboardJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
-    dashboard.setState(jsonBuffer);
-  }
-  bool hubLink = network.mqttConfigured();
-  if ((DASHBOARD_ENABLED || hubLink) && due(lastStreetJsonMs, Config::STREET_JSON_INTERVAL_MS, now)) {
-    street.buildJson(streetBuffer, sizeof(streetBuffer));
-    if (DASHBOARD_ENABLED) dashboard.setStreet(streetBuffer);
-    if (hubLink) network.publishStreet(streetBuffer);
-  }
-
   // Depuração pelo Serial Monitor: "j" imprime o JSON do dashboard; "h" lista os comandos de calibração
   while (Serial.available()) {
     char command = Serial.read();
@@ -196,10 +190,20 @@ void loop() {
       network.publishTelemetry(jsonBuffer);
     }
 
-    // Estado completo para o hub: o painel remoto mostra exatamente o que o local mostra
-    if (due(lastHubStateMs, Config::HUB_STATE_INTERVAL_MS, now)) {
+    // Estado completo e estatísticas para o painel do hub: rápido só com alguém assistindo.
+    // millis() novo: o watch pode ter chegado depois do "now" deste ciclo.
+    bool watched = HubProtocol::isWatched(lastWatchMs, everWatched, millis());
+    bool startedWatching = watched && !wasWatched;
+    wasWatched = watched;
+    if (startedWatching || due(lastHubStateMs, HubProtocol::stateIntervalMs(watched), now)) {
+      lastHubStateMs = now | 1;
       buildDashboardJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
       network.publishState(jsonBuffer);
+    }
+    if (startedWatching || due(lastStreetJsonMs, HubProtocol::streetIntervalMs(watched), now)) {
+      lastStreetJsonMs = now | 1;
+      street.buildJson(streetBuffer, sizeof(streetBuffer));
+      network.publishStreet(streetBuffer);
     }
   }
 }

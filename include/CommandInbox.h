@@ -4,10 +4,8 @@
 
 #include "Components.h"
 
-// Caixa de entrada dos pedidos que chegam de fora para o loop principal.
-// Duas origens escrevem aqui: o painel local (HTTP, DashboardServer) e o hub central
-// (MQTT, ConnectivityManager). As duas passam pela mesma validação, então um comando
-// remoto nunca faz algo que o painel local não poderia fazer.
+// Caixa de entrada dos pedidos que chegam do hub (tópico cmd, ConnectivityManager) para o
+// loop principal. Valida cada pedido antes: comando malformado nunca chega à iluminação.
 // Thread-safe: as tarefas de rede (núcleo 0) escrevem, o loop (núcleo 1) retira.
 class CommandInbox {
  public:

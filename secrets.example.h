@@ -16,7 +16,4 @@
 // Opcional: sem DEVICE_ID, o nome é "poste-" + final do MAC (cada ESP32 aparece sozinho no hub)
 // #define DEVICE_ID "poste-01"
 
-// Dashboard web: o ESP32 cria esta rede; acesse http://192.168.4.1
-#define DASHBOARD_ENABLED true
-#define DASHBOARD_AP_SSID "Iluminacao-IoT"
-#define DASHBOARD_AP_PASSWORD "troque-esta-senha"
+// O painel fica no hub (Vercel). O ESP32 não serve mais página nem cria rede própria.

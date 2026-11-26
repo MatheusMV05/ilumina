@@ -41,7 +41,6 @@ class ConnectivityManager {
   bool clockSynced() const;
   // Chamado na tarefa de rede quando o painel do hub envia {"type":"watch"}
   void onWatch(std::function<void(uint32_t nowMs)> callback) { watchCallback = callback; }
-  bool dashboardApActive() const { return apActive; }
 
   // Enfileira a última mensagem de cada tipo; é descartada se estiver offline
   void publishTelemetry(const char *json);
@@ -77,7 +76,6 @@ class ConnectivityManager {
 
   bool configured = false;
   bool mqttEnabled = false;
-  bool apActive = false;
   volatile bool wifiUp = false;
   volatile bool mqttUp = false;
 
@@ -96,7 +94,7 @@ class ConnectivityManager {
   static constexpr size_t SMALL_MESSAGE_SIZE = 768;
   char telemetryBuffer[SMALL_MESSAGE_SIZE] = "";
   char statusBuffer[SMALL_MESSAGE_SIZE] = "";
-  char stateBuffer[Config::DASHBOARD_JSON_SIZE] = "";
+  char stateBuffer[Config::STATE_JSON_SIZE] = "";
   char streetBuffer[Config::STREET_JSON_SIZE] = "";
 
   Outbox outbox[SLOT_COUNT] = {
