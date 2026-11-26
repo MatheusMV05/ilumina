@@ -2,6 +2,7 @@
 // Este arquivo só coordena os módulos; a lógica fica em cada um deles.
 
 #include <Arduino.h>
+#include <time.h>
 
 #include "AppConfig.h"
 #include "Calibration.h"
@@ -41,6 +42,7 @@ uint32_t lastDashboardMs = 0;
 uint32_t lastStreetJsonMs = 0;
 uint32_t lastHubStateMs = 0;
 bool mqttWasConnected = false;
+bool streetClockSet = false;
 
 bool due(uint32_t &last, uint32_t interval, uint32_t now) {
   if (last != 0 && now - last < interval) return false;
@@ -138,6 +140,12 @@ void loop() {
   int64_t clockMs;
   int16_t tzMinutes;
   if (inbox.takeClock(clockMs, tzMinutes)) street.setClock(clockMs, tzMinutes);
+  // Com internet, a hora vem do NTP: as estatísticas da rua não dependem mais do painel
+  if (!streetClockSet && network.clockSynced()) {
+    street.setClock(static_cast<int64_t>(time(nullptr)) * 1000, Config::NTP_GMT_OFFSET_S / 60);
+    streetClockSet = true;
+    Serial.println("[NTP] Hora acertada");
+  }
   if (inbox.takeStreetReset()) street.reset();
   street.update(r, inputs.presenceDetected, network.wifiConnected(), now);
 

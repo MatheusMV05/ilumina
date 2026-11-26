@@ -3,11 +3,16 @@
 #include <Arduino.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <WiFiMulti.h>
+
+#include <functional>
 
 #include "AppConfig.h"
 #include "CommandInbox.h"
 
-// Gerencia Wi-Fi e MQTT em uma tarefa própria (núcleo 0), para que conexões
+// Gerencia Wi-Fi (WiFiMulti: a primeira rede conhecida ao alcance), NTP e MQTT com TLS
+// numa tarefa própria (núcleo 0), para que conexões
 // lentas ou quedas de rede nunca travem o controle da iluminação no loop.
 // Não controla LEDs: comandos vindos do hub vão para a CommandInbox, que valida
 // e entrega ao loop principal, exatamente como os do painel local.
@@ -28,6 +33,14 @@ class ConnectivityManager {
   bool wifiConnected() const { return wifiUp; }
   bool mqttConnected() const { return mqttUp; }
   uint32_t wifiStartedMs() const { return wifiStartMs; }
+  // DEVICE_ID do secrets.h ou "poste-" + final do MAC; nome do poste nos tópicos e no hub
+  const char *deviceId() const { return id; }
+  // Rede em que está conectado (vazio se desconectado)
+  const char *wifiSsid() const { return ssid; }
+  // Hora acertada por NTP (o TLS do broker só funciona com a data certa)
+  bool clockSynced() const;
+  // Chamado na tarefa de rede quando o painel do hub envia {"type":"watch"}
+  void onWatch(std::function<void(uint32_t nowMs)> callback) { watchCallback = callback; }
   bool dashboardApActive() const { return apActive; }
 
   // Enfileira a última mensagem de cada tipo; é descartada se estiver offline
@@ -55,8 +68,10 @@ class ConnectivityManager {
   void queue(Slot slot, const char *json);
   void onMessage(char *topic, uint8_t *payload, unsigned int length);
 
-  WiFiClient wifiClient;
+  WiFiMulti wifiMulti;
+  WiFiClientSecure wifiClient;
   PubSubClient mqtt{wifiClient};
+  std::function<void(uint32_t)> watchCallback;
   SemaphoreHandle_t lock = nullptr;
   CommandInbox *inbox = nullptr;
 
@@ -69,6 +84,11 @@ class ConnectivityManager {
   uint32_t wifiStartMs = 0;
   uint32_t lastWifiAttemptMs = 0;
   uint32_t lastMqttAttemptMs = 0;
+  uint32_t lastNtpLogMs = 0;
+  bool ntpStarted = false;
+
+  char id[32] = "";
+  char ssid[33] = "";
 
   char topicAvailability[96] = "";
   char topicCommand[96] = "";

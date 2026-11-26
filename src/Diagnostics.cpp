@@ -273,6 +273,7 @@ void Diagnostics::evaluate(const SensorReadings &r, const ConnectivityManager &n
     else set(Component::WIFI, Health::WARNING, "modo local, tentando conectar");
     if (!net.mqttConfigured()) set(Component::MQTT, Health::NOT_AVAILABLE, "desabilitado");
     else if (net.mqttConnected()) set(Component::MQTT, Health::OK, "conectado ao broker");
+    else if (net.wifiConnected() && !net.clockSynced()) set(Component::MQTT, Health::WARNING, "sem hora (NTP)");
     else set(Component::MQTT, Health::WARNING, "broker indisponivel");
   }
 }

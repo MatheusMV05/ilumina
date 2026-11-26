@@ -8,6 +8,12 @@
 #include "secrets.h"
 #endif
 
+// Redes Wi-Fi conhecidas: o poste entra na que estiver ao alcance (WiFiMulti).
+// Em secrets.h: #define WIFI_NETWORKS {{"rede-1", "senha"}, {"rede-2", "senha"}}
+#ifndef WIFI_NETWORKS
+#define WIFI_NETWORKS {{"", ""}}
+#endif
+// Formato antigo (uma rede só), ainda aceito
 #ifndef WIFI_SSID
 #define WIFI_SSID ""
 #endif
@@ -15,13 +21,13 @@
 #define WIFI_PASSWORD ""
 #endif
 #ifndef MQTT_ENABLED
-#define MQTT_ENABLED false
+#define MQTT_ENABLED true
 #endif
 #ifndef MQTT_HOST
 #define MQTT_HOST ""
 #endif
 #ifndef MQTT_PORT
-#define MQTT_PORT 1883
+#define MQTT_PORT 8883  // TLS (HiveMQ Cloud)
 #endif
 #ifndef MQTT_USERNAME
 #define MQTT_USERNAME ""
@@ -29,9 +35,15 @@
 #ifndef MQTT_PASSWORD
 #define MQTT_PASSWORD ""
 #endif
+// Vazio: "poste-" + final do MAC, então cada ESP32 aparece no hub com um nome próprio
 #ifndef DEVICE_ID
-#define DEVICE_ID "poste-01"
+#define DEVICE_ID ""
 #endif
+
+struct WifiNetwork {
+  const char *ssid;
+  const char *password;
+};
 // Dashboard web: rede própria do ESP32 (sempre disponível, mesmo sem roteador)
 #ifndef DASHBOARD_ENABLED
 #define DASHBOARD_ENABLED true
@@ -206,6 +218,13 @@ constexpr uint32_t MQTT_RETRY_INTERVAL_MS = 15000;
 constexpr uint16_t MQTT_SOCKET_TIMEOUT_S = 3;
 // Cabe o estado completo do painel (tópico state) mais cabeçalho e nome do tópico
 constexpr uint16_t MQTT_BUFFER_SIZE = 8192 + 256;
+// Relógio por NTP: o TLS precisa da data certa para validar o certificado do broker
+constexpr long NTP_GMT_OFFSET_S = -3 * 3600;  // Recife, sem horário de verão
+constexpr const char *NTP_SERVER_1 = "pool.ntp.org";
+constexpr const char *NTP_SERVER_2 = "time.google.com";
+constexpr uint32_t NTP_WAIT_LOG_MS = 5000;
+constexpr int64_t CLOCK_VALID_AFTER_S = 1704067200;  // 01/01/2024
+constexpr unsigned long TLS_HANDSHAKE_TIMEOUT_S = 10;
 // Estado completo enviado ao hub: o painel remoto atualiza nesse ritmo
 constexpr uint32_t HUB_STATE_INTERVAL_MS = 1000;
 

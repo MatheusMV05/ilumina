@@ -1,19 +1,20 @@
 #pragma once
 
 // Copie este arquivo para include/secrets.h e preencha com seus dados.
-// include/secrets.h está no .gitignore — nunca versione senhas.
-// Deixe WIFI_SSID vazio para operar somente em modo local.
+// include/secrets.h está no .gitignore: nunca versione senhas.
 
-#define WIFI_SSID "minha-rede"
-#define WIFI_PASSWORD "minha-senha"
+// Redes Wi-Fi: o poste entra na que estiver ao alcance. Sem nenhuma, opera só em modo local.
+#define WIFI_NETWORKS {{"uaifai-brum", "SENHA-DA-REDE"}, {"uaifai-tiradenes", "SENHA-DA-REDE"}}
 
-#define MQTT_ENABLED false
-#define MQTT_HOST ""  // IP do PC que roda o hub (hub/), ex.: "192.168.0.10"
-#define MQTT_PORT 1883
-#define MQTT_USERNAME ""
-#define MQTT_PASSWORD ""
+// Broker MQTT na nuvem (HiveMQ Cloud): endereço do cluster, sem "mqtts://" nem porta
+#define MQTT_ENABLED true
+#define MQTT_HOST "SEU-CLUSTER.s1.eu.hivemq.cloud"
+#define MQTT_PORT 8883
+#define MQTT_USERNAME "credencial-do-poste"
+#define MQTT_PASSWORD "senha-da-credencial"
 
-#define DEVICE_ID "poste-01"  // um nome por poste; é o ?poste= do painel no hub
+// Opcional: sem DEVICE_ID, o nome é "poste-" + final do MAC (cada ESP32 aparece sozinho no hub)
+// #define DEVICE_ID "poste-01"
 
 // Dashboard web: o ESP32 cria esta rede; acesse http://192.168.4.1
 #define DASHBOARD_ENABLED true

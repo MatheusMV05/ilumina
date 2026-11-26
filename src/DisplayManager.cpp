@@ -204,8 +204,8 @@ void DisplayManager::drawMonitoring(const SensorReadings &readings, const Connec
 
   const char *network = !net.wifiConfigured() ? "LOCAL"
                         : !net.wifiConnected() ? "OFFLINE"
-                        : net.mqttConnected()  ? "ONLINE+MQTT"
-                                               : "ONLINE";
+                        : net.mqttConnected()  ? "HUB OK"
+                                               : "WIFI, SEM HUB";
   line(4, "REDE: %s", network);
 }
 

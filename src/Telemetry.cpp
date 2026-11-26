@@ -355,7 +355,7 @@ size_t buildDashboardJson(const AppSnapshot &s, char *out, size_t size) {
 
   j.open('{');
   j.key("device");
-  j.text(DEVICE_ID);
+  j.text(s.net.deviceId());
   j.key("uptime_ms");
   j.value("%lu", s.now);
   j.key("summary");

@@ -1,6 +1,11 @@
 #include "ConnectivityManager.h"
 
 #include <ArduinoJson.h>
+#include <esp_system.h>
+#include <time.h>
+
+#include "Certificates.h"
+#include "HubProtocol.h"
 
 namespace {
 constexpr uint32_t TASK_STACK_BYTES = 6144;
@@ -10,11 +15,38 @@ constexpr BaseType_t NETWORK_CORE = 0;  // o loop do Arduino roda no núcleo 1
 // Cópia da mensagem fora do lock: publicar pode demorar e não pode segurar o loop principal
 char sendBuffer[Config::DASHBOARD_JSON_SIZE];
 constexpr size_t MAX_COMMAND_BYTES = 256;
+
+const WifiNetwork NETWORKS[] = WIFI_NETWORKS;
 }  // namespace
+
+bool ConnectivityManager::clockSynced() const {
+  return static_cast<int64_t>(time(nullptr)) > Config::CLOCK_VALID_AFTER_S;
+}
 
 void ConnectivityManager::begin(CommandInbox &commands) {
   inbox = &commands;
-  configured = strlen(WIFI_SSID) > 0;
+
+  if (strlen(DEVICE_ID) > 0) {
+    strlcpy(id, DEVICE_ID, sizeof(id));
+  } else {
+    uint8_t mac[6];
+    esp_efuse_mac_get_default(mac);
+    HubProtocol::formatDeviceId(mac, id, sizeof(id));
+  }
+  Serial.printf("[REDE] Nome deste poste: %s\n", id);
+
+  uint8_t networks = 0;
+  for (const WifiNetwork &n : NETWORKS) {
+    if (n.ssid && strlen(n.ssid) > 0) {
+      wifiMulti.addAP(n.ssid, n.password);
+      networks++;
+    }
+  }
+  if (strlen(WIFI_SSID) > 0) {
+    wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
+    networks++;
+  }
+  configured = networks > 0;
   mqttEnabled = configured && MQTT_ENABLED && strlen(MQTT_HOST) > 0;
 
   // Rede própria do dashboard: funciona com ou sem roteador
@@ -37,13 +69,14 @@ void ConnectivityManager::begin(CommandInbox &commands) {
 
   const char *names[SLOT_COUNT] = {"telemetry", "status", "state", "street"};
   for (uint8_t i = 0; i < SLOT_COUNT; i++) {
-    snprintf(outbox[i].topic, sizeof(outbox[i].topic), "public-lighting/%s/%s", DEVICE_ID, names[i]);
+    snprintf(outbox[i].topic, sizeof(outbox[i].topic), "public-lighting/%s/%s", id, names[i]);
   }
-  snprintf(topicAvailability, sizeof(topicAvailability), "public-lighting/%s/availability",
-           DEVICE_ID);
-  snprintf(topicCommand, sizeof(topicCommand), "public-lighting/%s/cmd", DEVICE_ID);
+  snprintf(topicAvailability, sizeof(topicAvailability), "public-lighting/%s/availability", id);
+  snprintf(topicCommand, sizeof(topicCommand), "public-lighting/%s/cmd", id);
 
   if (mqttEnabled) {
+    wifiClient.setCACert(ISRG_ROOT_X1_PEM);
+    wifiClient.setHandshakeTimeout(Config::TLS_HANDSHAKE_TIMEOUT_S);
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
     mqtt.setBufferSize(Config::MQTT_BUFFER_SIZE);
     mqtt.setSocketTimeout(Config::MQTT_SOCKET_TIMEOUT_S);
@@ -58,12 +91,9 @@ void ConnectivityManager::begin(CommandInbox &commands) {
   lock = xSemaphoreCreateMutex();
 
   if (!DASHBOARD_ENABLED) WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  // A senha nunca é impressa
-  Serial.printf("[WIFI] Conectando a \"%s\"...\n", WIFI_SSID);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  // A primeira tentativa acontece já na tarefa de rede, sem atrasar o boot
+  Serial.printf("[WIFI] Procurando %u rede(s) conhecida(s)...\n", networks);
   wifiStartMs = millis();
-  lastWifiAttemptMs = wifiStartMs;
 
   xTaskCreatePinnedToCore(taskEntry, "net", TASK_STACK_BYTES, this, 1, nullptr, NETWORK_CORE);
 }
@@ -84,8 +114,14 @@ void ConnectivityManager::taskLoop() {
 void ConnectivityManager::handleWifi(uint32_t now) {
   if (WiFi.status() == WL_CONNECTED) {
     if (!wifiUp) {
+      strlcpy(ssid, WiFi.SSID().c_str(), sizeof(ssid));
       wifiUp = true;
-      Serial.printf("[WIFI] Conectado. IP: %s\n", WiFi.localIP().toString().c_str());
+      Serial.printf("[WIFI] Conectado a \"%s\". IP: %s\n", ssid, WiFi.localIP().toString().c_str());
+      if (!ntpStarted) {
+        // O SNTP segue acertando a hora sozinho depois disso
+        configTime(Config::NTP_GMT_OFFSET_S, 0, Config::NTP_SERVER_1, Config::NTP_SERVER_2);
+        ntpStarted = true;
+      }
     }
     return;
   }
@@ -93,14 +129,17 @@ void ConnectivityManager::handleWifi(uint32_t now) {
   if (wifiUp) {
     wifiUp = false;
     mqttUp = false;
+    ssid[0] = '\0';
     Serial.println("[WIFI] Conexao perdida. Controle local continua.");
   }
 
-  if (now - lastWifiAttemptMs >= Config::WIFI_RETRY_INTERVAL_MS) {
-    lastWifiAttemptMs = now;
-    Serial.println("[WIFI] Nova tentativa de conexao");
-    WiFi.disconnect();
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  if (lastWifiAttemptMs == 0 || now - lastWifiAttemptMs >= Config::WIFI_RETRY_INTERVAL_MS) {
+    lastWifiAttemptMs = now | 1;
+    // Varre as redes e conecta na conhecida de sinal mais forte (bloqueia alguns segundos,
+    // só nesta tarefa). A senha nunca é impressa.
+    if (wifiMulti.run(Config::WIFI_CONNECT_TIMEOUT_MS) != WL_CONNECTED) {
+      Serial.println("[WIFI] Nenhuma rede conhecida disponivel. Nova tentativa em breve.");
+    }
   }
 }
 
@@ -118,12 +157,19 @@ void ConnectivityManager::handleMqtt(uint32_t now) {
     if (lastMqttAttemptMs != 0 && now - lastMqttAttemptMs < Config::MQTT_RETRY_INTERVAL_MS) {
       return;
     }
+    if (!clockSynced()) {
+      if (lastNtpLogMs == 0 || now - lastNtpLogMs >= Config::NTP_WAIT_LOG_MS) {
+        lastNtpLogMs = now | 1;
+        Serial.println("[NTP] Aguardando hora certa para conectar ao broker");
+      }
+      return;
+    }
     lastMqttAttemptMs = now | 1;
 
     const char *user = strlen(MQTT_USERNAME) > 0 ? MQTT_USERNAME : nullptr;
     const char *pass = strlen(MQTT_PASSWORD) > 0 ? MQTT_PASSWORD : nullptr;
     Serial.printf("[MQTT] Conectando a %s:%d...\n", MQTT_HOST, MQTT_PORT);
-    if (mqtt.connect(DEVICE_ID, user, pass, topicAvailability, 1, true, "offline")) {
+    if (mqtt.connect(id, user, pass, topicAvailability, 1, true, "offline")) {
       mqtt.publish(topicAvailability, "online", true);
       // Sessão limpa a cada conexão: a assinatura precisa ser refeita sempre
       if (!mqtt.subscribe(topicCommand, 1)) {
@@ -195,6 +241,12 @@ void ConnectivityManager::onMessage(char *topic, uint8_t *payload, unsigned int 
   }
 
   const char *type = doc["type"] | "";
+  // Painel do hub aberto: não aciona nada, só acelera a publicação (sem log, chega a cada 10 s)
+  if (strcmp(type, "watch") == 0) {
+    if (watchCallback) watchCallback(millis());
+    return;
+  }
+
   CommandInbox::Result result = CommandInbox::Result::INVALID;
   if (strcmp(type, "lamp") == 0) {
     long pct = !doc["pct"].isNull() ? doc["pct"].as<long>() : CommandInbox::DEFAULT_PERCENT;
