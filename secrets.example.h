@@ -8,12 +8,12 @@
 #define WIFI_PASSWORD "minha-senha"
 
 #define MQTT_ENABLED false
-#define MQTT_HOST ""  // ex.: "192.168.0.10" ou "broker.exemplo.com"
+#define MQTT_HOST ""  // IP do PC que roda o hub (hub/), ex.: "192.168.0.10"
 #define MQTT_PORT 1883
 #define MQTT_USERNAME ""
 #define MQTT_PASSWORD ""
 
-#define DEVICE_ID "poste-01"
+#define DEVICE_ID "poste-01"  // um nome por poste; é o ?poste= do painel no hub
 
 // Dashboard web: o ESP32 cria esta rede; acesse http://192.168.4.1
 #define DASHBOARD_ENABLED true

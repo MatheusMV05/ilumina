@@ -204,11 +204,15 @@ constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 10000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t MQTT_RETRY_INTERVAL_MS = 15000;
 constexpr uint16_t MQTT_SOCKET_TIMEOUT_S = 3;
-constexpr uint16_t MQTT_BUFFER_SIZE = 768;
+// Cabe o estado completo do painel (tópico state) mais cabeçalho e nome do tópico
+constexpr uint16_t MQTT_BUFFER_SIZE = 8192 + 256;
+// Estado completo enviado ao hub: o painel remoto atualiza nesse ritmo
+constexpr uint32_t HUB_STATE_INTERVAL_MS = 1000;
 
 // ---------- Dashboard ----------
 constexpr uint32_t DASHBOARD_STATE_INTERVAL_MS = 500;
 constexpr size_t DASHBOARD_JSON_SIZE = 8192;  // ~5,4 KB em uso com os 4 LEDs
 constexpr uint16_t DASHBOARD_PORT = 80;
+static_assert(MQTT_BUFFER_SIZE > DASHBOARD_JSON_SIZE, "o tópico state precisa caber no buffer MQTT");
 
 }  // namespace Config

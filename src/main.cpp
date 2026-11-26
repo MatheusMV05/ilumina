@@ -5,6 +5,7 @@
 
 #include "AppConfig.h"
 #include "Calibration.h"
+#include "CommandInbox.h"
 #include "ConnectivityManager.h"
 #include "DashboardServer.h"
 #include "Diagnostics.h"
@@ -28,6 +29,7 @@ SensorValidator validator;
 Calibration calibration;
 StreetStats street;
 LampMonitor lamps;
+CommandInbox inbox;
 
 char jsonBuffer[Config::DASHBOARD_JSON_SIZE];
 char streetBuffer[Config::STREET_JSON_SIZE];
@@ -37,6 +39,7 @@ uint32_t lastTelemetryMs = 0;
 uint32_t lastStatusMs = 0;
 uint32_t lastDashboardMs = 0;
 uint32_t lastStreetJsonMs = 0;
+uint32_t lastHubStateMs = 0;
 bool mqttWasConnected = false;
 
 bool due(uint32_t &last, uint32_t interval, uint32_t now) {
@@ -74,9 +77,10 @@ void setup() {
   delay(Config::BOOT_SCREEN_MS);
 
   // A rede começa a conectar em segundo plano durante os testes
-  network.begin();
+  inbox.begin();
+  network.begin(inbox);
   street.begin();
-  dashboard.begin();
+  dashboard.begin(inbox);
 
   diagnostics.attachLamps(lamps);
   diagnostics.runBootSequence(sensors, lighting, display, network, validator, oledFound,
@@ -91,23 +95,23 @@ void loop() {
   sensors.update(now);
   const SensorReadings &r = sensors.readings();
 
-  // Pedidos do dashboard: testes práticos e confirmações visuais
+  // Pedidos do painel local (HTTP) ou do hub (MQTT): testes práticos e confirmações visuais
   Component requested;
-  switch (dashboard.takeRequest(requested)) {
-    case DashboardServer::RequestType::TEST: validator.start(requested, r, now); break;
-    case DashboardServer::RequestType::CONFIRM: validator.confirm(requested, now); break;
+  switch (inbox.takeRequest(requested)) {
+    case CommandInbox::RequestType::TEST: validator.start(requested, r, now); break;
+    case CommandInbox::RequestType::CONFIRM: validator.confirm(requested, now); break;
     default: break;
   }
-  // Comandos de luminária e verificação dos LEDs pedidos pelo painel
-  DashboardServer::LampCommand lampCommands[Pins::LAMP_COUNT];
-  dashboard.takeLampCommands(lampCommands, Pins::LAMP_COUNT);
+  // Comandos de luminária e verificação dos LEDs
+  CommandInbox::LampCommand lampCommands[Pins::LAMP_COUNT];
+  inbox.takeLampCommands(lampCommands, Pins::LAMP_COUNT);
   for (uint8_t zone = 0; zone < Pins::LAMP_COUNT; zone++) {
     if (!lampCommands[zone].pending) continue;
     lighting.setZoneControl(zone, static_cast<ZoneControl>(lampCommands[zone].control), lampCommands[zone].percent);
-    Serial.printf("[LEDS] painel: L%u -> %s %u%%\n", zone + 1,
+    Serial.printf("[LEDS] comando: L%u -> %s %u%%\n", zone + 1,
                   LightingController::controlLabel(lighting.zoneControl(zone)), lighting.manualPercent(zone));
   }
-  if (dashboard.takeLampCheck()) lamps.check(lighting, r.ambientLink.state == Link::CONNECTED, now);
+  if (inbox.takeLampCheck()) lamps.check(lighting, r.ambientLink.state == Link::CONNECTED, now);
   validator.update(r, now);
   diagnostics.evaluate(r, network, validator, now);
 
@@ -133,8 +137,8 @@ void loop() {
   // Estatísticas da rua: o som nunca conta como presença, só como nível de barulho
   int64_t clockMs;
   int16_t tzMinutes;
-  if (dashboard.takeClock(clockMs, tzMinutes)) street.setClock(clockMs, tzMinutes);
-  if (dashboard.takeStreetReset()) street.reset();
+  if (inbox.takeClock(clockMs, tzMinutes)) street.setClock(clockMs, tzMinutes);
+  if (inbox.takeStreetReset()) street.reset();
   street.update(r, inputs.presenceDetected, network.wifiConnected(), now);
 
   bool mq135WarmingUp = now < Config::MQ135_WARMUP_MS;
@@ -151,9 +155,11 @@ void loop() {
     buildDashboardJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
     dashboard.setState(jsonBuffer);
   }
-  if (DASHBOARD_ENABLED && due(lastStreetJsonMs, Config::STREET_JSON_INTERVAL_MS, now)) {
+  bool hubLink = network.mqttConfigured();
+  if ((DASHBOARD_ENABLED || hubLink) && due(lastStreetJsonMs, Config::STREET_JSON_INTERVAL_MS, now)) {
     street.buildJson(streetBuffer, sizeof(streetBuffer));
-    dashboard.setStreet(streetBuffer);
+    if (DASHBOARD_ENABLED) dashboard.setStreet(streetBuffer);
+    if (hubLink) network.publishStreet(streetBuffer);
   }
 
   // Depuração pelo Serial Monitor: "j" imprime o JSON do dashboard; "h" lista os comandos de calibração
@@ -180,6 +186,12 @@ void loop() {
     if (due(lastTelemetryMs, Config::TELEMETRY_INTERVAL_MS, now)) {
       buildTelemetryJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
       network.publishTelemetry(jsonBuffer);
+    }
+
+    // Estado completo para o hub: o painel remoto mostra exatamente o que o local mostra
+    if (due(lastHubStateMs, Config::HUB_STATE_INTERVAL_MS, now)) {
+      buildDashboardJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
+      network.publishState(jsonBuffer);
     }
   }
 }

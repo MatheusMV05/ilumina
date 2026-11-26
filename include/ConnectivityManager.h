@@ -4,12 +4,24 @@
 #include <PubSubClient.h>
 #include <WiFi.h>
 
+#include "AppConfig.h"
+#include "CommandInbox.h"
+
 // Gerencia Wi-Fi e MQTT em uma tarefa própria (núcleo 0), para que conexões
 // lentas ou quedas de rede nunca travem o controle da iluminação no loop.
-// Não controla LEDs.
+// Não controla LEDs: comandos vindos do hub vão para a CommandInbox, que valida
+// e entrega ao loop principal, exatamente como os do painel local.
+//
+// Tópicos (prefixo public-lighting/{DEVICE_ID}/):
+//   telemetry     publica  resumo da especificação, a cada TELEMETRY_INTERVAL_MS
+//   status        publica  saúde dos componentes, a cada STATUS_INTERVAL_MS
+//   state         publica  estado completo do painel (mesmo JSON de GET /api/state), retido
+//   street        publica  estatísticas da rua (mesmo JSON de GET /api/street), retido
+//   availability  publica  "online" / "offline" (testamento do broker), retido
+//   cmd           assina   comandos do hub, ex.: {"type":"lamp","z":1,"mode":"on","pct":80}
 class ConnectivityManager {
  public:
-  void begin();
+  void begin(CommandInbox &inbox);
 
   bool wifiConfigured() const { return configured; }
   bool mqttConfigured() const { return mqttEnabled; }
@@ -18,21 +30,35 @@ class ConnectivityManager {
   uint32_t wifiStartedMs() const { return wifiStartMs; }
   bool dashboardApActive() const { return apActive; }
 
-  // Enfileira a última mensagem; é descartada se estiver offline
+  // Enfileira a última mensagem de cada tipo; é descartada se estiver offline
   void publishTelemetry(const char *json);
   void publishStatus(const char *json);
+  void publishState(const char *json);
+  void publishStreet(const char *json);
 
  private:
+  enum Slot : uint8_t { TELEMETRY, STATUS, STATE, STREET, SLOT_COUNT };
+
+  struct Outbox {
+    char topic[96];
+    char *buffer;
+    size_t size;
+    bool retained;
+    bool pending;
+  };
+
   static void taskEntry(void *arg);
   void taskLoop();
   void handleWifi(uint32_t now);
   void handleMqtt(uint32_t now);
   void flushPending();
-  void queue(char *buffer, bool &pending, const char *json);
+  void queue(Slot slot, const char *json);
+  void onMessage(char *topic, uint8_t *payload, unsigned int length);
 
   WiFiClient wifiClient;
   PubSubClient mqtt{wifiClient};
   SemaphoreHandle_t lock = nullptr;
+  CommandInbox *inbox = nullptr;
 
   bool configured = false;
   bool mqttEnabled = false;
@@ -44,13 +70,19 @@ class ConnectivityManager {
   uint32_t lastWifiAttemptMs = 0;
   uint32_t lastMqttAttemptMs = 0;
 
-  char topicTelemetry[96] = "";
-  char topicStatus[96] = "";
   char topicAvailability[96] = "";
+  char topicCommand[96] = "";
 
-  static constexpr size_t MESSAGE_SIZE = 768;
-  char pendingTelemetry[MESSAGE_SIZE] = "";
-  char pendingStatus[MESSAGE_SIZE] = "";
-  bool hasTelemetry = false;
-  bool hasStatus = false;
+  static constexpr size_t SMALL_MESSAGE_SIZE = 768;
+  char telemetryBuffer[SMALL_MESSAGE_SIZE] = "";
+  char statusBuffer[SMALL_MESSAGE_SIZE] = "";
+  char stateBuffer[Config::DASHBOARD_JSON_SIZE] = "";
+  char streetBuffer[Config::STREET_JSON_SIZE] = "";
+
+  Outbox outbox[SLOT_COUNT] = {
+      {"", telemetryBuffer, sizeof(telemetryBuffer), false, false},
+      {"", statusBuffer, sizeof(statusBuffer), false, false},
+      {"", stateBuffer, sizeof(stateBuffer), true, false},
+      {"", streetBuffer, sizeof(streetBuffer), true, false},
+  };
 };

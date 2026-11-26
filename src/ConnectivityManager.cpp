@@ -1,16 +1,19 @@
 #include "ConnectivityManager.h"
 
-#include "AppConfig.h"
+#include <ArduinoJson.h>
 
 namespace {
 constexpr uint32_t TASK_STACK_BYTES = 6144;
 constexpr uint32_t TASK_PERIOD_MS = 50;
 constexpr BaseType_t NETWORK_CORE = 0;  // o loop do Arduino roda no núcleo 1
 
-char sendBuffer[768];
+// Cópia da mensagem fora do lock: publicar pode demorar e não pode segurar o loop principal
+char sendBuffer[Config::DASHBOARD_JSON_SIZE];
+constexpr size_t MAX_COMMAND_BYTES = 256;
 }  // namespace
 
-void ConnectivityManager::begin() {
+void ConnectivityManager::begin(CommandInbox &commands) {
+  inbox = &commands;
   configured = strlen(WIFI_SSID) > 0;
   mqttEnabled = configured && MQTT_ENABLED && strlen(MQTT_HOST) > 0;
 
@@ -32,16 +35,22 @@ void ConnectivityManager::begin() {
     return;
   }
 
-  snprintf(topicTelemetry, sizeof(topicTelemetry), "public-lighting/%s/telemetry", DEVICE_ID);
-  snprintf(topicStatus, sizeof(topicStatus), "public-lighting/%s/status", DEVICE_ID);
+  const char *names[SLOT_COUNT] = {"telemetry", "status", "state", "street"};
+  for (uint8_t i = 0; i < SLOT_COUNT; i++) {
+    snprintf(outbox[i].topic, sizeof(outbox[i].topic), "public-lighting/%s/%s", DEVICE_ID, names[i]);
+  }
   snprintf(topicAvailability, sizeof(topicAvailability), "public-lighting/%s/availability",
            DEVICE_ID);
+  snprintf(topicCommand, sizeof(topicCommand), "public-lighting/%s/cmd", DEVICE_ID);
 
   if (mqttEnabled) {
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
     mqtt.setBufferSize(Config::MQTT_BUFFER_SIZE);
     mqtt.setSocketTimeout(Config::MQTT_SOCKET_TIMEOUT_S);
     mqtt.setKeepAlive(30);
+    mqtt.setCallback([this](char *topic, uint8_t *payload, unsigned int length) {
+      onMessage(topic, payload, length);
+    });
   } else {
     Serial.println("[MQTT] Desabilitado ou sem host configurado");
   }
@@ -116,6 +125,10 @@ void ConnectivityManager::handleMqtt(uint32_t now) {
     Serial.printf("[MQTT] Conectando a %s:%d...\n", MQTT_HOST, MQTT_PORT);
     if (mqtt.connect(DEVICE_ID, user, pass, topicAvailability, 1, true, "offline")) {
       mqtt.publish(topicAvailability, "online", true);
+      // Sessão limpa a cada conexão: a assinatura precisa ser refeita sempre
+      if (!mqtt.subscribe(topicCommand, 1)) {
+        Serial.printf("[MQTT] Falha ao assinar %s\n", topicCommand);
+      }
       mqttUp = true;
       Serial.println("[MQTT] Conectado");
     } else {
@@ -130,38 +143,76 @@ void ConnectivityManager::handleMqtt(uint32_t now) {
 }
 
 void ConnectivityManager::flushPending() {
-  const char *topics[] = {topicTelemetry, topicStatus};
-  char *buffers[] = {pendingTelemetry, pendingStatus};
-  bool *flags[] = {&hasTelemetry, &hasStatus};
-
-  for (uint8_t i = 0; i < 2; i++) {
+  for (uint8_t i = 0; i < SLOT_COUNT; i++) {
+    Outbox &box = outbox[i];
     bool send = false;
     xSemaphoreTake(lock, portMAX_DELAY);
-    if (*flags[i]) {
-      strlcpy(sendBuffer, buffers[i], sizeof(sendBuffer));
-      *flags[i] = false;
+    if (box.pending) {
+      strlcpy(sendBuffer, box.buffer, sizeof(sendBuffer));
+      box.pending = false;
       send = true;
     }
     xSemaphoreGive(lock);
 
-    if (send && !mqtt.publish(topics[i], sendBuffer)) {
-      Serial.printf("[MQTT] Falha ao publicar em %s\n", topics[i]);
+    if (send && !mqtt.publish(box.topic, sendBuffer, box.retained)) {
+      Serial.printf("[MQTT] Falha ao publicar em %s (%u bytes)\n", box.topic, strlen(sendBuffer));
     }
   }
 }
 
-void ConnectivityManager::queue(char *buffer, bool &pending, const char *json) {
+void ConnectivityManager::queue(Slot slot, const char *json) {
   if (!mqttEnabled || !mqttUp) return;  // offline: descarta, sem acumular
+  Outbox &box = outbox[slot];
   xSemaphoreTake(lock, portMAX_DELAY);
-  strlcpy(buffer, json, MESSAGE_SIZE);
-  pending = true;
+  strlcpy(box.buffer, json, box.size);
+  box.pending = true;
   xSemaphoreGive(lock);
 }
 
-void ConnectivityManager::publishTelemetry(const char *json) {
-  queue(pendingTelemetry, hasTelemetry, json);
-}
+void ConnectivityManager::publishTelemetry(const char *json) { queue(TELEMETRY, json); }
+void ConnectivityManager::publishStatus(const char *json) { queue(STATUS, json); }
+void ConnectivityManager::publishState(const char *json) { queue(STATE, json); }
+void ConnectivityManager::publishStreet(const char *json) { queue(STREET, json); }
 
-void ConnectivityManager::publishStatus(const char *json) {
-  queue(pendingStatus, hasStatus, json);
+// Comando do hub. Roda dentro de mqtt.loop(), na tarefa de rede. Formatos aceitos:
+//   {"type":"lamp","z":1..4,"mode":"auto|off|on","pct":1..100}   (pct opcional)
+//   {"type":"lamps_check"}
+//   {"type":"test","c":"CODIGO"}  /  {"type":"confirm","c":"CODIGO"}
+//   {"type":"time","ms":EPOCH_MS,"tz":MINUTOS}
+//   {"type":"street_reset"}
+// A validação é a da CommandInbox: o hub não pode pedir nada que o painel local não possa.
+void ConnectivityManager::onMessage(char *topic, uint8_t *payload, unsigned int length) {
+  if (strcmp(topic, topicCommand) != 0) return;
+  if (length > MAX_COMMAND_BYTES) {
+    Serial.printf("[MQTT] Comando ignorado: %u bytes\n", length);
+    return;
+  }
+
+  JsonDocument doc;
+  if (deserializeJson(doc, payload, length)) {
+    Serial.println("[MQTT] Comando ignorado: JSON invalido");
+    return;
+  }
+
+  const char *type = doc["type"] | "";
+  CommandInbox::Result result = CommandInbox::Result::INVALID;
+  if (strcmp(type, "lamp") == 0) {
+    long pct = !doc["pct"].isNull() ? doc["pct"].as<long>() : CommandInbox::DEFAULT_PERCENT;
+    result = inbox->lamp(doc["z"] | 0L, doc["mode"] | "", pct);
+  } else if (strcmp(type, "lamps_check") == 0) {
+    inbox->lampCheck();
+    result = CommandInbox::Result::OK;
+  } else if (strcmp(type, "test") == 0) {
+    result = inbox->request(CommandInbox::RequestType::TEST, doc["c"] | "");
+  } else if (strcmp(type, "confirm") == 0) {
+    result = inbox->request(CommandInbox::RequestType::CONFIRM, doc["c"] | "");
+  } else if (strcmp(type, "time") == 0) {
+    // Epoch em ms passa de 32 bits; double representa inteiros exatos até 2^53
+    result = inbox->clock(static_cast<int64_t>(doc["ms"] | 0.0), doc["tz"] | 0L);
+  } else if (strcmp(type, "street_reset") == 0) {
+    inbox->streetReset();
+    result = CommandInbox::Result::OK;
+  }
+
+  Serial.printf("[MQTT] Comando do hub \"%s\": %s\n", type, CommandInbox::resultMessage(result));
 }
