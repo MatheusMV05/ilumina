@@ -13,7 +13,7 @@ Um protótipo de iluminação pública adaptativa com **ESP32, sensores, diagnó
 [![Arduino](https://img.shields.io/badge/Arduino-C%2B%2B-17AC9C?style=for-the-badge&logo=arduino&logoColor=white)](https://www.arduino.cc/)
 ![Status](https://img.shields.io/badge/status-protótipo_acadêmico-76CD8B?style=for-the-badge)
 
-[Visão geral](#-visão-geral) · [Funcionamento](#-como-funciona) · [Instalação](#-começando) · [Dashboard](#-dashboard-web) · [Hardware](#-hardware-e-pinagem) · [Documentação](#-documentação)
+[Visão geral](#-visão-geral) · [Funcionamento](#-como-funciona) · [Instalação](#-começando) · [Hub](#-hub-na-nuvem) · [Hardware](#-hardware-e-pinagem) · [Documentação](#-documentação)
 
 </div>
 
@@ -23,7 +23,7 @@ Um protótipo de iluminação pública adaptativa com **ESP32, sensores, diagnó
 
 O **Ilumina** é um projeto acadêmico de **gestão inteligente da iluminação pública com IoT**. Em vez de manter as luminárias na potência máxima o tempo todo, o sistema adapta sua intensidade à luminosidade ambiente e à presença de pessoas ou objetos.
 
-Um **ESP32** lê os sensores, controla **quatro LEDs que simulam postes**, mostra informações no **display OLED SSD1306** e disponibiliza um **dashboard web servido diretamente pelo microcontrolador**. A telemetria por **MQTT** é opcional.
+Um **ESP32** lê os sensores, controla **quatro LEDs que simulam postes**, mostra informações no **display OLED SSD1306** e se conecta sozinho, por **MQTT com TLS**, a um **hub na nuvem** (Vercel + HiveMQ Cloud), onde cada poste conectado aparece com seu painel e pode ser gerenciado a distância.
 
 > [!IMPORTANT]
 > **A iluminação funciona sem internet.** Wi-Fi e MQTT não são necessários para a lógica de controle: mesmo sem conexão com o roteador, o ESP32 continua operando os LEDs localmente.
@@ -34,8 +34,8 @@ Um **ESP32** lê os sensores, controla **quatro LEDs que simulam postes**, mostr
 - **Monitoramento de sensores** com status de conexão, leituras e testes práticos.
 - **Diagnóstico de inicialização** no OLED e no monitor serial.
 - **Operação degradada segura** quando o LDR ou a detecção de presença não estão disponíveis.
-- **Dashboard próprio** acessível pela rede Wi-Fi criada pelo ESP32.
-- **Telemetria MQTT opcional** sem bloquear o controle local.
+- **Conexão automática** a uma das redes Wi-Fi conhecidas e ao broker na nuvem.
+- **Hub na nuvem** com a lista de postes e o painel de cada um, sem bloquear o controle local.
 
 ## ✨ Funcionalidades
 
@@ -48,8 +48,8 @@ Um **ESP32** lê os sensores, controla **quatro LEDs que simulam postes**, mostr
 | 🎙️ KY-038 | Acompanha variações relativas no nível sonoro, sem gravar áudio |
 | 🧪 Testes de hardware | Diagnósticos no boot e testes sob demanda pelo painel |
 | 📺 OLED SSD1306 | Exibe condições e estados do sistema localmente |
-| 🫧 Dashboard web | Visualiza leituras, alertas, históricos e decisões de controle |
-| 📡 MQTT | Publica telemetria, status e disponibilidade quando habilitado |
+| 🫧 Hub na nuvem | Lista os postes e mostra leituras, alertas, históricos e decisões de cada um |
+| 📡 MQTT com TLS | Publica estado e telemetria e recebe comandos do hub |
 
 ## ⚡ Como funciona
 
@@ -76,7 +76,7 @@ flowchart TD
     E -- Sim --> F{"Presença detectada?"}
     F -- Sim --> G["Luminárias: 100%"]
     F -- Não --> H["Luminárias: 25%"]
-    D --> I["Atualizar OLED e dashboard"]
+    D --> I["Atualizar OLED e publicar no hub"]
     S --> I
     G --> I
     H --> I
@@ -102,8 +102,7 @@ flowchart LR
     subgraph OUTPUT["Saídas"]
       LEDs["4 LEDs PWM"]
       OLED["OLED SSD1306"]
-      WEB["Dashboard web"]
-      MQTT["MQTT opcional"]
+      MQTT["MQTT/TLS"]
     end
     L --> S
     U --> S
@@ -111,9 +110,9 @@ flowchart LR
     A --> S
     C --> LEDs
     V --> OLED
-    C --> WEB
-    V --> WEB
     V --> MQTT
+    MQTT <--> BROKER["HiveMQ Cloud"]
+    BROKER <--> HUB["Hub na Vercel"]
 ```
 
 ## 🚀 Começando
@@ -131,34 +130,32 @@ git clone https://github.com/MatheusMV05/ilumina.git
 cd ilumina
 ```
 
-### 2. Configure as credenciais (opcional)
+### 2. Configure as credenciais
 
-O firmware compila e funciona localmente mesmo sem `include/secrets.h`. Para configurar rede, painel e MQTT, copie o modelo:
+O firmware compila e controla a iluminação mesmo sem `include/secrets.h`. Para o poste aparecer no hub, copie o modelo:
 
 ```bash
 cp secrets.example.h include/secrets.h
 ```
 
-Edite `include/secrets.h` com os dados da sua rede:
+Edite `include/secrets.h`:
 
 ```cpp
-#define WIFI_SSID "sua-rede"
-#define WIFI_PASSWORD "sua-senha"
+// O poste entra na primeira rede conhecida que estiver ao alcance
+#define WIFI_NETWORKS {{"uaifai-brum", "SENHA"}, {"uaifai-tiradenes", "SENHA"}}
 
-#define MQTT_ENABLED false
-#define MQTT_HOST ""
-#define MQTT_PORT 1883
-#define MQTT_USERNAME ""
-#define MQTT_PASSWORD ""
+// Credencial do poste no HiveMQ Cloud
+#define MQTT_HOST "SEU-CLUSTER.s1.eu.hivemq.cloud"
+#define MQTT_PORT 8883
+#define MQTT_USERNAME "credencial-do-poste"
+#define MQTT_PASSWORD "senha-da-credencial"
 
-#define DEVICE_ID "poste-01"
-#define DASHBOARD_ENABLED true
-#define DASHBOARD_AP_SSID "Iluminacao-IoT"
-#define DASHBOARD_AP_PASSWORD "sua-senha-segura"
+// Opcional: sem isso, o nome é "poste-" + final do MAC
+// #define DEVICE_ID "poste-01"
 ```
 
 > [!CAUTION]
-> `include/secrets.h` é ignorado pelo Git. **Não publique senhas reais.** Altere a senha padrão do ponto de acesso antes de usar o painel perto de redes ou pessoas não confiáveis.
+> `include/secrets.h` é ignorado pelo Git e o repositório é público: **senhas só nesse arquivo**.
 
 ### 3. Compile e envie ao ESP32
 
@@ -172,51 +169,23 @@ O monitor serial usa **115200 baud**. O arquivo [`platformio.ini`](platformio.in
 
 As dependências, incluindo **Adafruit SSD1306**, **Adafruit GFX**, **DHT sensor library**, **Adafruit Unified Sensor** e **PubSubClient**, são gerenciadas pelo PlatformIO.
 
-## 🫧 Dashboard web
+## 🫧 Hub na nuvem
 
-O ESP32 cria um ponto de acesso Wi-Fi próprio, permitindo visualizar o painel **mesmo sem roteador**.
+O painel não roda mais no ESP32. Ele fica no **hub**, publicado na Vercel a partir da branch [`feat/hub-central`](../../tree/feat/hub-central) (pasta `hub/`), e conversa com os postes pelo broker **HiveMQ Cloud**.
 
-1. Conecte o celular ou notebook à rede **`Iluminacao-IoT`**.
-2. Use a senha definida em `DASHBOARD_AP_PASSWORD` (sem arquivo de configuração, o valor padrão do firmware é `iluminacao123`).
-3. Abra **http://192.168.4.1** no navegador.
-
-Quando o ESP32 também estiver conectado a um roteador, o painel pode ser aberto pelo endereço IP informado no monitor serial.
-
-O dashboard reúne resumo do estado do sistema, explicação da decisão de iluminação, cartões de sensores, minigráficos, histórico de luminosidade e brilho, além de testes práticos.
-
-**Quer conhecer a interface sem montar o circuito?** Rode o protótipo em [`web-prototipo/`](web-prototipo/), a mesma interface com **dados simulados**:
-
-```bash
-cd web-prototipo
-npm install
-npm run dev
+```text
+ESP32 (poste) ── MQTT/TLS 8883 ──► HiveMQ Cloud ◄── MQTT/WSS 8884 ── navegador (hub na Vercel)
 ```
 
-O painel real em `web/` também aceita `?demo` na URL (`npm run dev` e abra `http://localhost:5173/?demo`).
+Ao ligar, o poste:
 
-### API local
+1. entra em `uaifai-brum` ou `uaifai-tiradenes`, a que estiver ao alcance;
+2. acerta o relógio por NTP (o TLS precisa da data certa);
+3. conecta ao HiveMQ Cloud e passa a aparecer no hub como conectado.
 
-| Método | Endpoint | Finalidade |
-| :--- | :--- | :--- |
-| `GET` | `/api/state` | Consultar o estado do sistema em JSON |
-| `POST` | `/api/test?c=LDR_AMBIENT` | Iniciar um teste prático do componente |
-| `POST` | `/api/confirm?c=LEDS` | Registrar confirmação visual do usuário |
+Sem internet, a iluminação segue funcionando e o OLED segue mostrando o estado; só o hub fica sem dados.
 
-Essas rotas não fazem acionamento remoto direto das luminárias.
-
-### Editar a interface
-
-O painel é um app **React + TypeScript** (Vite) em `web/`. O build gera um único HTML com JS e CSS embutidos, comprimido com gzip em `include/DashboardPage.h`. O ESP32 envia esse arquivo com `Content-Encoding: gzip` e não precisa de internet.
-
-```bash
-cd web
-npm install          # uma vez
-npm run dev          # abra http://localhost:5173/?demo (dados simulados)
-VITE_POSTE=http://192.168.4.1 npm run dev   # dados reais do poste, com hot reload
-npm run build        # checa os tipos e regera include/DashboardPage.h
-```
-
-Depois do `npm run build`, grave o firmware de novo (`pio run -t upload`). Não edite o cabeçalho gerado manualmente.
+O painel ainda está em `web/` nesta branch e funciona com dados simulados: `cd web && npm install && npm run dev`, depois abra `http://localhost:5173/?demo`.
 
 ## 🔌 Hardware e pinagem
 
@@ -251,17 +220,22 @@ O protótipo utiliza uma placa **ESP32 de 38 pinos**. Confira os nomes impressos
 
 Detalhes de montagem e diagnósticos estão em [`gestao_inteligente_iluminacao_publica_iot.md`](gestao_inteligente_iluminacao_publica_iot.md), [`include/PinMap.h`](include/PinMap.h) e [`chat-esquema-esp32.md`](chat-esquema-esp32.md).
 
-## 📡 Telemetria MQTT
+## 📡 Tópicos MQTT
 
-Com MQTT habilitado e broker configurado, o ESP32 publica:
+Prefixo `public-lighting/{DEVICE_ID}/`:
 
-| Tópico | Conteúdo | Frequência |
-| :--- | :--- | :--- |
-| `public-lighting/{DEVICE_ID}/telemetry` | Leituras e estado operacional | A cada **15 s** |
-| `public-lighting/{DEVICE_ID}/status` | Saúde dos componentes | A cada **60 s** e na conexão |
-| `public-lighting/{DEVICE_ID}/availability` | `online` / `offline` | Estado retido e Last Will |
+| Tópico | Sentido | Conteúdo | Ritmo |
+| :--- | :--- | :--- | :--- |
+| `availability` | poste → hub | `online` / `offline` (testamento), retido | na conexão e na queda |
+| `status` | poste → hub | saúde dos componentes, retido | 60 s |
+| `telemetry` | poste → hub | resumo das leituras | 15 s |
+| `state` | poste → hub | estado completo do painel, retido | **1 s com o painel aberto, 30 s sem** |
+| `street` | poste → hub | estatísticas da rua, retido | **5 s com o painel aberto, 60 s sem** |
+| `cmd` | hub → poste | comandos JSON (`lamp`, `lamps_check`, `test`, `confirm`, `street_reset`, `watch`) | sob demanda |
 
-A conectividade é gerenciada separadamente da lógica principal; quedas de Wi-Fi ou do broker não impedem o controle local da iluminação.
+O painel aberto envia `{"type":"watch"}` a cada 10 s. O poste só publica rápido até 30 s depois do último, o que mantém o uso dentro da franquia gratuita do HiveMQ (10 GB/mês). Os comandos são validados no poste (`src/CommandInbox.cpp`) antes de chegar à iluminação.
+
+A conectividade roda numa tarefa própria: quedas de Wi-Fi ou do broker não impedem o controle local da iluminação.
 
 ## 🩺 Diagnóstico e validação
 
@@ -292,16 +266,16 @@ ilumina/
 │   ├── Diagnostics.h         # Saúde dos componentes
 │   ├── LightingController.h  # Controle adaptativo
 │   ├── DisplayManager.h      # Interface OLED
-│   ├── ConnectivityManager.h # Rede e MQTT
-│   ├── DashboardServer.h     # Servidor HTTP
-│   ├── DashboardPage.h       # HTML embarcado (gerado)
+│   ├── ConnectivityManager.h # Wi-Fi, NTP e MQTT/TLS
+│   ├── CommandInbox.h        # Comandos que chegam do hub
+│   ├── Certificates.h        # Certificado raiz do broker (público)
 │   └── Telemetry.h           # Estados em JSON
 ├── src/                      # Implementações C++ e main.cpp
+├── lib/HubProtocol/          # Regras do protocolo com o hub (testadas no PC)
 ├── web/                      # Painel web (React + TypeScript)
 │   ├── src/                  # Componentes, tipos e simulação
-│   └── scripts/embed.mjs     # Gera include/DashboardPage.h
 ├── web-prototipo/            # Mesmo painel, só com dados simulados
-├── test/
+├── test/                     # pio test -e native
 ├── platformio.ini
 ├── secrets.example.h
 ├── esquema-ligacao.svg

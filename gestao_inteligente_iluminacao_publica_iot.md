@@ -816,39 +816,47 @@ pode bloquear as funções locais.
 
 ### 11.1 Wi-Fi
 
--   SSID e senha devem ficar em arquivo local de configuração, fora do
-    controle de versão.
--   O firmware deve tentar conectar por um período limitado.
--   Se não conectar, mudar para `MODO LOCAL`.
--   Tentar reconectar periodicamente sem bloquear o loop.
+-   As redes conhecidas ficam em `WIFI_NETWORKS`, no arquivo local
+    `include/secrets.h`, fora do controle de versão. Hoje:
+    `uaifai-brum` e `uaifai-tiradenes`.
+-   O firmware usa `WiFiMulti`: entra na rede conhecida de sinal mais
+    forte e, se ela cair, tenta de novo em qualquer uma delas.
+-   Sem nenhuma rede ao alcance, segue em `MODO LOCAL` e tenta de novo
+    periodicamente, sem bloquear o loop.
 -   Nunca imprimir senha no Serial Monitor.
+-   Depois de conectar, acerta o relógio por NTP (fuso -3 h). O TLS do
+    broker só valida o certificado com a data certa, então o MQTT espera
+    o relógio.
 
-### 11.2 MQTT opcional
+### 11.2 MQTT com o hub na nuvem
 
-Preparar uma camada MQTT configurável. Não assumir um broker específico.
+O poste conecta ao broker **HiveMQ Cloud** por MQTT com TLS (porta 8883,
+certificado raiz ISRG Root X1 em `include/Certificates.h`). O painel
+fica no **hub**, publicado na Vercel, que fala com o mesmo broker pelo
+navegador (MQTT sobre WebSocket seguro, porta 8884). O ESP32 não serve
+mais página nem cria rede própria.
 
-Configurações necessárias:
+Configurações em `include/secrets.h`:
 
 ``` cpp
-WIFI_SSID
-WIFI_PASSWORD
+WIFI_NETWORKS
 MQTT_ENABLED
 MQTT_HOST
 MQTT_PORT
 MQTT_USERNAME
 MQTT_PASSWORD
-DEVICE_ID
+DEVICE_ID   // opcional: sem ele, "poste-" + 3 últimos bytes do MAC
 ```
 
-Se `MQTT_ENABLED` estiver falso ou o host não estiver configurado, o
-sistema deve funcionar sem MQTT.
-
-Tópico sugerido:
+Tópicos (prefixo `public-lighting/{DEVICE_ID}/`):
 
 ``` text
-public-lighting/{DEVICE_ID}/telemetry
-public-lighting/{DEVICE_ID}/status
-public-lighting/{DEVICE_ID}/availability
+availability  poste → hub  online/offline (testamento), retido
+status        poste → hub  saúde dos componentes, retido, a cada 60 s
+telemetry     poste → hub  resumo das leituras, a cada 15 s
+state         poste → hub  estado completo do painel, retido
+street        poste → hub  estatísticas da rua, retido
+cmd           hub → poste  comandos JSON
 ```
 
 Exemplo de telemetria JSON:
@@ -875,8 +883,25 @@ Os campos devem refletir os valores realmente disponíveis. Se um sensor
 estiver indisponível, enviar `null` ou um estado de saúde
 correspondente, nunca inventar um valor.
 
-Não implementar comandos remotos de acionamento nesta primeira etapa.
-Primeiro estabilizar leitura, controle local e publicação de telemetria.
+### 11.3 Comandos remotos e ritmo de publicação
+
+Comandos aceitos em `cmd`: `lamp` (zona, `auto`/`off`/`on`, brilho),
+`lamps_check`, `test`, `confirm`, `street_reset`, `time` e `watch`.
+
+Regras:
+
+-   Todo comando passa pela validação da `CommandInbox` antes de chegar
+    à iluminação. Comando malformado é ignorado e registrado no Serial.
+-   O controle local nunca depende do hub. Sem Wi-Fi ou broker, o poste
+    segue operando e o OLED segue mostrando o estado.
+-   Comando manual vale até o próximo reinício; ao ligar, tudo volta a
+    `AUTO`.
+-   **Ritmo adaptativo:** o painel aberto de um poste envia `watch` a
+    cada 10 s. Até 30 s depois do último, o poste publica `state` a cada
+    1 s e `street` a cada 5 s; sem ninguém assistindo, a cada 30 s e
+    60 s. Isso mantém um poste dentro da franquia gratuita do HiveMQ
+    (10 GB/mês). As regras ficam em `lib/HubProtocol`, com testes
+    nativos (`pio test -e native`).
 
 ------------------------------------------------------------------------
 
