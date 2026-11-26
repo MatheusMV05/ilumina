@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Icon } from "@phosphor-icons/react";
 import {
-  CircleHalfIcon, HardDrivesIcon, LightbulbFilamentIcon, LightningIcon, MoonIcon, StorefrontIcon, SunIcon,
+  CircleHalfIcon, HardDrivesIcon, LampIcon, LightbulbFilamentIcon, LightningIcon, MoonIcon, StorefrontIcon, SunIcon,
   WifiHighIcon, WifiSlashIcon, WrenchIcon,
 } from "@phosphor-icons/react";
 
 import { DEMO } from "../demo";
+import { POSTE_ID } from "../poste";
 import { EMPTY, fmtDur } from "../format";
 import type { Issue, TabId } from "../nav";
 import { HEALTH, MODE_TEXT, SENSORS, SENSOR_COLOR, SENSOR_ORDER } from "../sensors";
@@ -163,9 +164,9 @@ export function StatusBar({ state, link }: { state: DashboardState | null; link:
   const net = !n ? EMPTY : !n.wifi_configured ? "Modo local, sem roteador" : n.wifi ? (n.mqtt ? "Wi-Fi e MQTT conectados" : "Wi-Fi conectado") : "Wi-Fi do roteador offline";
   return (
     <footer className="statusbar">
-      <span className="status-item"><HardDrivesIcon weight="bold" aria-hidden="true" /> Servido pelo ESP32, sem internet</span>
+      <a className="status-item" href="/"><HardDrivesIcon weight="bold" aria-hidden="true" /> Todos os postes</a>
       <span className="status-sep" aria-hidden="true" />
-      <span className="status-item"><WifiHighIcon weight="bold" aria-hidden="true" /> Rede Iluminacao-IoT</span>
+      <span className="status-item"><LampIcon weight="bold" aria-hidden="true" /> {state?.device ?? POSTE_ID ?? EMPTY}</span>
       <span className="status-spacer" />
       <span className="status-item">{n?.wifi_configured && !n.wifi ? <WifiSlashIcon weight="bold" aria-hidden="true" /> : <WifiHighIcon weight="bold" aria-hidden="true" />} {net}</span>
       <span className="status-sep" aria-hidden="true" />

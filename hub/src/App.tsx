@@ -15,6 +15,7 @@ import { EMPTY, clock, fmtDur, fmtN } from "./format";
 import { collectIssues, useNav, type Issue, type TabId } from "./nav";
 import { HEALTH, MODE_TEXT, SENSORS, SENSOR_ORDER } from "./sensors";
 import type { ByCode, Code, DashboardState, EnergyTally, HistoryPoint, SensorCode, SparkPoint } from "./types";
+import { POSTE_ID } from "./poste";
 import { startTest, useStreet, useTelemetry } from "./useTelemetry";
 
 // Esqueleto com a forma da tela "Agora" enquanto o primeiro JSON não chega
@@ -30,7 +31,10 @@ function Loading() {
           </div>
         ))}
       </div>
-      <p className="loading-note">Aguardando dados do poste. Conecte-se à rede Wi-Fi <strong>Iluminacao-IoT</strong> para ver o estado do sistema.</p>
+      <p className="loading-note">
+        Aguardando dados do poste <strong>{POSTE_ID}</strong>. Ele aparece assim que se conectar ao broker.{" "}
+        <a href="/">Voltar à lista de postes</a>
+      </p>
     </div>
   );
 }

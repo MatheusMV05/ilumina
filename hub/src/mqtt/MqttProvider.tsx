@@ -18,6 +18,11 @@ interface MqttContextValue {
 
 const MqttContext = createContext<MqttContextValue | null>(null);
 
+// Para quem também roda fora do provider (modo ?demo)
+export function useOptionalMqtt(): MqttContextValue | null {
+  return useContext(MqttContext);
+}
+
 export function useMqtt(): MqttContextValue {
   const ctx = useContext(MqttContext);
   if (!ctx) throw new Error("useMqtt fora do MqttProvider");

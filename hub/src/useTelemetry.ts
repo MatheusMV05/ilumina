@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { DEMO, demoCheckLamps, demoConfirm, demoSetLamp, demoStartTest, demoState, demoStreet } from "./demo";
+import { WATCH_INTERVAL_MS } from "./mqtt/commands";
+import { linkFor, type LinkStatus } from "./mqtt/link";
+import { useOptionalMqtt } from "./mqtt/MqttProvider";
+import { bindPoste, sendCommand, unbindPoste } from "./mqtt/posteLink";
+import { topic } from "./mqtt/topics";
+import { POSTE_ID } from "./poste";
 import { SENSORS, SENSOR_ORDER, indexByCode } from "./sensors";
 import type { ByCode, Code, DashboardState, EnergyTally, Health, HistoryPoint, SensorCode, LampControl, SparkPoint, StreetStats } from "./types";
 
@@ -8,7 +14,7 @@ export const POLL_MS = 1000;
 export const HISTORY_SECONDS = 300;
 export const SPARK_SECONDS = 120;
 
-export type LinkStatus = { kind: "connecting" } | { kind: "live" } | { kind: "stale"; ageMs: number };
+export type { LinkStatus } from "./mqtt/link";
 
 export interface Telemetry {
   state: DashboardState | null;
@@ -20,15 +26,11 @@ export interface Telemetry {
   energy: EnergyTally;
 }
 
-async function fetchState(): Promise<DashboardState> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 2500);
+function parse<T>(payload: Uint8Array): T | null {
   try {
-    const res = await fetch("/api/state", { signal: ctrl.signal, cache: "no-store" });
-    if (!res.ok) throw new Error(String(res.status));
-    return (await res.json()) as DashboardState;
-  } finally {
-    clearTimeout(timer);
+    return JSON.parse(new TextDecoder().decode(payload)) as T;
+  } catch {
+    return null;
   }
 }
 
@@ -38,6 +40,7 @@ function trim<T extends { t: number }>(series: T[], seconds: number, now: number
 }
 
 export function useTelemetry(): Telemetry {
+  const client = useOptionalMqtt()?.client ?? null;
   const history = useRef<HistoryPoint[]>([]);
   const spark = useRef<Partial<Record<SensorCode, SparkPoint[]>>>({});
   const lastOk = useRef(0);
@@ -83,98 +86,100 @@ export function useTelemetry(): Telemetry {
       }
     };
 
-    const poll = async () => {
-      let next: DashboardState | null = null;
-      try {
-        next = DEMO ? demoState() : await fetchState();
+    const linkAt = (now: number): LinkStatus => linkFor(lastOk.current, now);
+
+    const show = (next: DashboardState, live: boolean) => {
+      const byCode = indexByCode(next);
+      // Retido pode ser antigo: aparece na tela, mas não entra no histórico nem conta como ao vivo
+      if (live) {
         lastOk.current = Date.now();
-      } catch {
-        // Mantém a última leitura na tela; o selo de conexão indica o problema
-      }
-      if (cancelled) return;
-
-      const age = Date.now() - lastOk.current;
-      const link: LinkStatus = !lastOk.current ? { kind: "connecting" }
-        : age < 3 * POLL_MS ? { kind: "live" } : { kind: "stale", ageMs: age };
-
-      if (next) {
-        const byCode = indexByCode(next);
         record(next, byCode);
-        setSnapshot({ state: next, byCode, link });
-      } else {
-        setSnapshot((prev) => ({ ...prev, link }));
       }
-      timer = setTimeout(poll, POLL_MS);
+      setSnapshot({ state: next, byCode, link: linkAt(Date.now()) });
     };
 
-    poll();
+    if (DEMO) {
+      const poll = () => {
+        show(demoState(), true);
+        timer = setTimeout(poll, POLL_MS);
+      };
+      poll();
+      return () => clearTimeout(timer);
+    }
+    if (!client || !POSTE_ID) return;
+
+    const stateTopic = topic(POSTE_ID, "state");
+    const onMessage = (t: string, payload: Uint8Array, packet: { retain: boolean }) => {
+      if (t !== stateTopic || cancelled) return;
+      const next = parse<DashboardState>(payload);
+      // Logo após o boot o firmware pode publicar "{}"
+      if (next?.lighting && Array.isArray(next.components)) show(next, !packet.retain);
+    };
+    // Avisa o poste que tem alguém assistindo: ele passa a publicar a cada 1 s
+    const watch = () => sendCommand({ type: "watch" });
+
+    bindPoste(client, POSTE_ID);
+    client.on("message", onMessage);
+    client.on("connect", watch);
+    client.subscribe(stateTopic, { qos: 1 });
+    watch();
+    const watchTimer = setInterval(watch, WATCH_INTERVAL_MS);
+    // Sem mensagem nova o selo precisa envelhecer sozinho
+    const linkTimer = setInterval(() => setSnapshot((prev) => ({ ...prev, link: linkAt(Date.now()) })), 1000);
+
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      clearInterval(watchTimer);
+      clearInterval(linkTimer);
+      client.off("message", onMessage);
+      client.off("connect", watch);
+      client.unsubscribe(stateTopic);
+      unbindPoste(client);
     };
-  }, []);
+  }, [client]);
 
   return { ...snapshot, history: history.current, spark: spark.current, energy: energy.current };
 }
 
 export async function startTest(code: Code) {
   if (DEMO) return demoStartTest(code);
-  await fetch(`/api/test?c=${encodeURIComponent(code)}`, { method: "POST" }).catch(() => {});
+  sendCommand({ type: "test", c: code });
 }
 
 export async function confirmVisual(code: Code) {
   if (DEMO) return demoConfirm(code);
-  await fetch(`/api/confirm?c=${encodeURIComponent(code)}`, { method: "POST" }).catch(() => {});
+  sendCommand({ type: "confirm", c: code });
 }
 
-export const STREET_POLL_MS = 10000;
-// Diferença tolerada entre o relógio do poste e o do navegador antes de corrigir
-const CLOCK_DRIFT_MS = 120000;
-
-async function syncClock() {
-  const tz = -new Date().getTimezoneOffset();
-  await fetch(`/api/time?ms=${Date.now()}&tz=${tz}`, { method: "POST" }).catch(() => {});
-}
-
-// Estatísticas por hora do dia, guardadas no ESP32. Mudam devagar, então a consulta é espaçada.
-// O poste não tem relógio próprio: se a hora dele estiver errada, o painel manda a do navegador
+// Estatísticas por hora do dia, guardadas no poste. A hora vem do NTP do próprio poste.
 export function useStreet() {
+  const client = useOptionalMqtt()?.client ?? null;
   const [street, setStreet] = useState<StreetStats | null>(null);
-  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    let cancelled = false;
-    const poll = async () => {
-      let delay = STREET_POLL_MS;
-      try {
-        const d = DEMO ? demoStreet() : ((await (await fetch("/api/street", { cache: "no-store" })).json()) as StreetStats);
-        if (cancelled) return;
-        // Logo após o boot o firmware ainda não montou o JSON ("{}")
-        if (Array.isArray(d.hours)) {
-          setStreet(d);
-          const tz = -new Date().getTimezoneOffset();
-          const drift = d.epoch === null ? Infinity : Math.abs(d.epoch * 1000 - Date.now());
-          if (!DEMO && (!d.clock_valid || drift > CLOCK_DRIFT_MS || d.tz_min !== tz)) {
-            await syncClock();
-            delay = 6000;  // o firmware remonta o JSON a cada 5 s
-          }
-        }
-      } catch {
-        // Sem resposta: tenta de novo no próximo ciclo
-      }
-      if (!cancelled) timer = setTimeout(poll, delay);
+    if (DEMO) {
+      setStreet(demoStreet());
+      const timer = setInterval(() => setStreet(demoStreet()), 10000);
+      return () => clearInterval(timer);
+    }
+    if (!client || !POSTE_ID) return;
+    const streetTopic = topic(POSTE_ID, "street");
+    const onMessage = (t: string, payload: Uint8Array) => {
+      if (t !== streetTopic) return;
+      const d = parse<StreetStats>(payload);
+      // Logo após o boot o firmware ainda não montou o JSON ("{}")
+      if (d && Array.isArray(d.hours)) setStreet(d);
     };
-    poll();
+    client.on("message", onMessage);
+    client.subscribe(streetTopic, { qos: 1 });
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      client.off("message", onMessage);
+      client.unsubscribe(streetTopic);
     };
-  }, [tick]);
+  }, [client]);
 
   const reset = async () => {
-    if (!DEMO) await fetch("/api/street/reset", { method: "POST" }).catch(() => {});
-    setTimeout(() => setTick((t) => t + 1), 6000);
+    if (!DEMO) sendCommand({ type: "street_reset" });
   };
 
   return { street, reset };
@@ -183,12 +188,12 @@ export function useStreet() {
 // Comando de uma luminária (zone de 0 a 3). Ligada usa o brilho escolhido; AUTO volta à lógica
 export async function setLamp(zone: number, control: LampControl, percent?: number) {
   if (DEMO) return demoSetLamp(zone, control, percent);
-  const pct = percent === undefined ? "" : `&pct=${Math.round(percent)}`;
-  await fetch(`/api/lamp?z=${zone + 1}&mode=${control.toLowerCase()}${pct}`, { method: "POST" }).catch(() => {});
+  const mode = control.toLowerCase() as "auto" | "off" | "on";
+  sendCommand(percent === undefined ? { type: "lamp", z: zone + 1, mode } : { type: "lamp", z: zone + 1, mode, pct: Math.round(percent) });
 }
 
 // Pisca um LED por vez (~3 s no total) para ver quais estão de fato no circuito
 export async function checkLamps() {
   if (DEMO) return demoCheckLamps();
-  await fetch("/api/lamps/check", { method: "POST" }).catch(() => {});
+  sendCommand({ type: "lamps_check" });
 }
