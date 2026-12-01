@@ -93,7 +93,9 @@ class ConnectivityManager {
 
   static constexpr size_t SMALL_MESSAGE_SIZE = 768;
   char telemetryBuffer[SMALL_MESSAGE_SIZE] = "";
-  char statusBuffer[SMALL_MESSAGE_SIZE] = "";
+  // 12 componentes com código, rótulo, nota e conexão (~200 bytes cada): cortar geraria JSON inválido
+  static constexpr size_t STATUS_MESSAGE_SIZE = 4096;
+  char statusBuffer[STATUS_MESSAGE_SIZE] = "";
   char stateBuffer[Config::STATE_JSON_SIZE] = "";
   char streetBuffer[Config::STREET_JSON_SIZE] = "";
 
