@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import mqtt, { type MqttClient } from "mqtt";
+import type { MqttClient } from "mqtt";
 
 import { MQTT_URL } from "../config";
 import { clearSession, connectErrorMessage, isAuthError, loadSession, saveSession } from "./connection";
+import { openClient } from "./openClient";
 
 export type MqttStatus = "idle" | "connecting" | "connected" | "error";
 
@@ -29,8 +30,6 @@ export function useMqtt(): MqttContextValue {
   return ctx;
 }
 
-const randomId = () => Math.random().toString(16).slice(2, 10);
-
 export function MqttProvider({ children }: { children: ReactNode }) {
   const [client, setClient] = useState<MqttClient | null>(null);
   const [status, setStatus] = useState<MqttStatus>("idle");
@@ -54,14 +53,12 @@ export function MqttProvider({ children }: { children: ReactNode }) {
     setStatus("connecting");
     setError(null);
     let everConnected = false;
-    const c = mqtt.connect(MQTT_URL, {
-      username: user,
-      password,
-      clientId: `ilumina-hub-${randomId()}`,
-      clean: true,
-      reconnectPeriod: 3000,
-      connectTimeout: 10000,
-    });
+    const c = openClient(MQTT_URL, { username: user, password });
+    if (!c) {
+      setStatus("error");
+      setError("endereço do broker inválido (VITE_MQTT_URL)");
+      return;
+    }
     current.current = c;
 
     const fail = (err: unknown) => {

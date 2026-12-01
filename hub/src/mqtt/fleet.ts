@@ -33,7 +33,8 @@ export function applyMessage(fleet: Fleet, id: string, kind: Kind, payload: stri
 }
 
 export function isOnline(e: PosteEntry, now: number): boolean {
-  return e.availability === "online" && e.lastLiveAt !== null && now - e.lastLiveAt <= ONLINE_WINDOW_MS;
+  // O "online" retido expira em 3 dias no broker, então só o "offline" explícito derruba
+  return e.availability !== "offline" && e.lastLiveAt !== null && now - e.lastLiveAt <= ONLINE_WINDOW_MS;
 }
 
 export function sortedPostes(fleet: Fleet, now: number): PosteEntry[] {
@@ -41,4 +42,11 @@ export function sortedPostes(fleet: Fleet, now: number): PosteEntry[] {
     const online = Number(isOnline(b, now)) - Number(isOnline(a, now));
     return online || a.id.localeCompare(b.id);
   });
+}
+
+// Logo que a lista abre só há mensagens retidas: até 45 s ainda não dá para dizer que o poste caiu
+export function presence(e: PosteEntry, now: number, openedAt: number): "online" | "checking" | "offline" {
+  if (isOnline(e, now)) return "online";
+  const waiting = e.availability !== "offline" && e.lastLiveAt === null && now - openedAt <= ONLINE_WINDOW_MS;
+  return waiting ? "checking" : "offline";
 }

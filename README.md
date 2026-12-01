@@ -185,7 +185,7 @@ Ao ligar, o poste:
 
 Sem internet, a iluminação segue funcionando e o OLED segue mostrando o estado; só o hub fica sem dados.
 
-O painel ainda está em `web/` nesta branch e funciona com dados simulados: `cd web && npm install && npm run dev`, depois abra `http://localhost:5173/?demo`.
+O painel está em `hub/` e funciona com dados simulados: `cd hub && npm install && npm run dev`, depois abra `http://localhost:5173/?demo`.
 
 ## 🔌 Hardware e pinagem
 
@@ -272,7 +272,7 @@ ilumina/
 │   └── Telemetry.h           # Estados em JSON
 ├── src/                      # Implementações C++ e main.cpp
 ├── lib/HubProtocol/          # Regras do protocolo com o hub (testadas no PC)
-├── web/                      # Painel web (React + TypeScript)
+├── hub/                      # Painel web (React + TypeScript)
 │   ├── src/                  # Componentes, tipos e simulação
 ├── web-prototipo/            # Mesmo painel, só com dados simulados
 ├── test/                     # pio test -e native
@@ -290,7 +290,7 @@ ilumina/
 | [Mapa de pinos](include/PinMap.h) | GPIOs efetivamente usados no firmware |
 | [Configuração](include/AppConfig.h) | Limiares, tempos, opções e parâmetros |
 | [Esquema elétrico](esquema-ligacao.svg) | Diagrama da ligação |
-| [Painel web](web/src/App.tsx) | Código-fonte do dashboard |
+| [Painel web](hub/src/App.tsx) | Código-fonte do dashboard |
 | [Protótipo](web-prototipo/) | Painel com dados simulados, sem ESP32 |
 | [Credenciais de exemplo](secrets.example.h) | Modelo de configuração local |
 

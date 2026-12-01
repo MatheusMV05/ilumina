@@ -10,5 +10,5 @@ test("comandos no formato que o firmware aceita", () => {
 
 test("ritmos do protocolo", () => {
   expect(WATCH_INTERVAL_MS).toBe(10000);
-  expect(STALE_AFTER_MS).toBe(3000);
+  expect(STALE_AFTER_MS).toBe(5000);
 });

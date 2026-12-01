@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { applyMessage, isOnline, ONLINE_WINDOW_MS, sortedPostes } from "./fleet";
+import { applyMessage, isOnline, ONLINE_WINDOW_MS, presence, sortedPostes } from "./fleet";
 
 test("mensagem ao vivo deixa o poste online por 45 s", () => {
   expect(ONLINE_WINDOW_MS).toBe(45000);
@@ -43,4 +43,26 @@ test("online primeiro, depois por nome", () => {
   f = applyMessage(f, "p2", "availability", "online", false, 0);
   f = applyMessage(f, "p2", "telemetry", "{}", false, 0);
   expect(sortedPostes(f, 10).map((p) => p.id)).toEqual(["p2", "p3", "p1"]);
+});
+
+test("availability retido expirou (3 dias): mensagem ao vivo basta para online", () => {
+  const f = applyMessage({}, "p1", "telemetry", "{}", false, 0);
+  expect(isOnline(f.p1, 10)).toBe(true);
+});
+
+test("lista recém-aberta: verificando até 45 s, depois sem comunicação", () => {
+  const f = applyMessage({}, "p1", "availability", "online", true, 1000);
+  expect(presence(f.p1, 46_000, 1000)).toBe("checking");
+  expect(presence(f.p1, 46_001, 1000)).toBe("offline");
+});
+
+test("testamento retido offline não fica verificando", () => {
+  const f = applyMessage({}, "p1", "availability", "offline", true, 1000);
+  expect(presence(f.p1, 1001, 1000)).toBe("offline");
+});
+
+test("poste que sumiu depois de visto fica sem comunicação", () => {
+  const f = applyMessage({}, "p1", "telemetry", "{}", false, 1000);
+  expect(presence(f.p1, 1001, 1000)).toBe("online");
+  expect(presence(f.p1, 46_001, 1000)).toBe("offline");
 });

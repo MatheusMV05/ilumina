@@ -9,8 +9,11 @@ export type Command =
 
 // O painel aberto avisa o poste a cada 10 s; o poste publica rápido por 30 s após o último aviso
 export const WATCH_INTERVAL_MS = 10000;
-// Painel assistindo recebe state a cada 1 s: 3 s sem nada = sem comunicação
-export const STALE_AFTER_MS = 3000;
+// Painel assistindo recebe state a cada 1 s; a verificação dos LEDs para o poste
+// por ~3 s, então só conta como sem comunicação depois de 5 s
+export const STALE_AFTER_MS = 5000;
+// Prazo para o primeiro state ao vivo depois de abrir o painel
+export const FIRST_STATE_MS = 10000;
 
 export function encodeCommand(c: Command): string {
   return JSON.stringify(c);

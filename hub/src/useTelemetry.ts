@@ -86,7 +86,8 @@ export function useTelemetry(): Telemetry {
       }
     };
 
-    const linkAt = (now: number): LinkStatus => linkFor(lastOk.current, now);
+    const openedAt = Date.now();
+    const linkAt = (now: number): LinkStatus => linkFor(lastOk.current, now, openedAt);
 
     const show = (next: DashboardState, live: boolean) => {
       const byCode = indexByCode(next);

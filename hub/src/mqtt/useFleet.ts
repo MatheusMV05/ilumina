@@ -7,10 +7,11 @@ import { FLEET_FILTERS, parseTopic } from "./topics";
 // Reavalia o "online" mesmo sem mensagem nova, para um poste que sumiu ficar offline
 const TICK_MS = 5000;
 
-export function useFleet(): { postes: PosteEntry[]; now: number } {
+export function useFleet(): { postes: PosteEntry[]; now: number; openedAt: number } {
   const { client } = useMqtt();
   const [fleet, setFleet] = useState<Fleet>({});
   const [now, setNow] = useState(() => Date.now());
+  const [openedAt] = useState(now);
 
   useEffect(() => {
     if (!client) return;
@@ -33,5 +34,5 @@ export function useFleet(): { postes: PosteEntry[]; now: number } {
     return () => clearInterval(timer);
   }, []);
 
-  return { postes: sortedPostes(fleet, now), now };
+  return { postes: sortedPostes(fleet, now), now, openedAt };
 }

@@ -161,7 +161,7 @@ export function ScreenHeader({ title, subtitle, actions }: { title: string; subt
 
 export function StatusBar({ state, link }: { state: DashboardState | null; link: LinkStatus }) {
   const n = state?.network;
-  const net = !n ? EMPTY : !n.wifi_configured ? "Modo local, sem roteador" : n.wifi ? (n.mqtt ? "Wi-Fi e MQTT conectados" : "Wi-Fi conectado") : "Wi-Fi do roteador offline";
+  const net = n && link.kind !== "live" ? "Último estado conhecido" : !n ? EMPTY : !n.wifi_configured ? "Modo local, sem roteador" : n.wifi ? (n.mqtt ? "Wi-Fi e MQTT conectados" : "Wi-Fi conectado") : "Wi-Fi do roteador offline";
   return (
     <footer className="statusbar">
       <a className="status-item" href="/"><HardDrivesIcon weight="bold" aria-hidden="true" /> Todos os postes</a>
@@ -173,7 +173,7 @@ export function StatusBar({ state, link }: { state: DashboardState | null; link:
       <span className="status-item num">
         {link.kind === "live" ? "Atualizado agora" : link.kind === "connecting" ? "Conectando" : `Sem resposta há ${fmtDur(link.ageMs)}`}
       </span>
-      {state && (
+      {state && link.kind === "live" && (
         <>
           <span className="status-sep" aria-hidden="true" />
           <span className="status-item num">Ligado há {fmtDur(state.uptime_ms)}</span>
