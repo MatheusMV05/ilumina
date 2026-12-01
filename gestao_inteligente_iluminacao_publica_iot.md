@@ -825,7 +825,7 @@ pode bloquear as funções locais.
     periodicamente, sem bloquear o loop.
 -   Nunca imprimir senha no Serial Monitor.
 -   Depois de conectar, acerta o relógio por NTP (fuso -3 h). O MQTT
-    espera o relógio. O core do ESP32 valida a cadeia do certificado do
+    espera o relógio por até 60 s e depois conecta assim mesmo. O core do ESP32 valida a cadeia do certificado do
     broker, mas não as datas: um certificado expirado seria aceito.
 
 ### 11.2 MQTT com o hub na nuvem

@@ -23,4 +23,8 @@ void formatDeviceId(const uint8_t mac[6], char *out, size_t size);
 // Próxima rede a tentar quando a de sinal mais forte falha (rodízio)
 uint8_t nextNetwork(uint8_t current, uint8_t count);
 
+// O MQTT espera a hora do NTP, mas só por 60 s: numa rede que bloqueia NTP o poste conecta assim mesmo
+constexpr uint32_t NTP_DEADLINE_MS = 60000;
+bool mayConnect(bool clockSynced, uint32_t wifiUpSinceMs, uint32_t nowMs);
+
 }  // namespace HubProtocol

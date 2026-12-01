@@ -37,7 +37,7 @@ class ConnectivityManager {
   const char *deviceId() const { return id; }
   // Rede em que está conectado (vazio se desconectado)
   const char *wifiSsid() const { return ssid; }
-  // Hora acertada por NTP (o MQTT espera por ela; este core não valida datas de certificado)
+  // Hora acertada por NTP (o MQTT espera por ela até 60 s; este core não valida datas de certificado)
   bool clockSynced() const;
   // Chamado na tarefa de rede quando o painel do hub envia {"type":"watch"}
   void onWatch(std::function<void(uint32_t nowMs)> callback) { watchCallback = callback; }
@@ -84,6 +84,7 @@ class ConnectivityManager {
   uint32_t lastMqttAttemptMs = 0;
   uint32_t lastNtpLogMs = 0;
   uint8_t fallbackNetwork = 0;
+  uint32_t wifiUpSinceMs = 0;
   bool ntpStarted = false;
 
   char id[32] = "";

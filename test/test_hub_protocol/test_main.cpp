@@ -32,6 +32,13 @@ void test_fallback_tries_every_network_in_turn() {
   TEST_ASSERT_EQUAL_UINT8(0, HubProtocol::nextNetwork(0, 0));
 }
 
+void test_connects_with_clock_or_after_ntp_deadline() {
+  TEST_ASSERT_TRUE(HubProtocol::mayConnect(true, 1000, 1001));
+  TEST_ASSERT_FALSE(HubProtocol::mayConnect(false, 1000, 60999));
+  TEST_ASSERT_TRUE(HubProtocol::mayConnect(false, 1000, 61000));
+  TEST_ASSERT_FALSE(HubProtocol::mayConnect(false, 0xFFFFF000u, 0x00001000u));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_not_watched_before_first_watch);
@@ -41,5 +48,6 @@ int main() {
   RUN_TEST(test_intervals);
   RUN_TEST(test_device_id_from_mac);
   RUN_TEST(test_fallback_tries_every_network_in_turn);
+  RUN_TEST(test_connects_with_clock_or_after_ntp_deadline);
   return UNITY_END();
 }

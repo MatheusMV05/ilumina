@@ -20,4 +20,8 @@ uint8_t nextNetwork(uint8_t current, uint8_t count) {
   return count == 0 ? 0 : (current + 1) % count;
 }
 
+bool mayConnect(bool clockSynced, uint32_t wifiUpSinceMs, uint32_t nowMs) {
+  return clockSynced || nowMs - wifiUpSinceMs >= NTP_DEADLINE_MS;
+}
+
 }  // namespace HubProtocol
