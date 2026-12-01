@@ -190,6 +190,7 @@ void loop() {
       buildStatusJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
       network.publishStatus(jsonBuffer);
     }
+    bool justConnected = mqttUp && !mqttWasConnected;
     mqttWasConnected = mqttUp;
 
     if (due(lastTelemetryMs, Config::TELEMETRY_INTERVAL_MS, now)) {
@@ -202,12 +203,12 @@ void loop() {
     bool watched = HubProtocol::isWatched(lastWatchMs, everWatched, millis());
     bool startedWatching = watched && !wasWatched;
     wasWatched = watched;
-    if (startedWatching || due(lastHubStateMs, HubProtocol::stateIntervalMs(watched), now)) {
+    if (startedWatching || justConnected || due(lastHubStateMs, HubProtocol::stateIntervalMs(watched), now)) {
       lastHubStateMs = now | 1;
       buildDashboardJson(snapshot, jsonBuffer, sizeof(jsonBuffer));
       network.publishState(jsonBuffer);
     }
-    if (startedWatching || due(lastStreetJsonMs, HubProtocol::streetIntervalMs(watched), now)) {
+    if (startedWatching || justConnected || due(lastStreetJsonMs, HubProtocol::streetIntervalMs(watched), now)) {
       lastStreetJsonMs = now | 1;
       street.buildJson(streetBuffer, sizeof(streetBuffer));
       network.publishStreet(streetBuffer);

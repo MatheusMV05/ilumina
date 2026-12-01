@@ -13,9 +13,9 @@ void test_window_survives_millis_wrap() { TEST_ASSERT_TRUE(HubProtocol::isWatche
 
 void test_intervals() {
   TEST_ASSERT_EQUAL_UINT32(1000, HubProtocol::stateIntervalMs(true));
-  TEST_ASSERT_EQUAL_UINT32(30000, HubProtocol::stateIntervalMs(false));
+  TEST_ASSERT_EQUAL_UINT32(300000, HubProtocol::stateIntervalMs(false));
   TEST_ASSERT_EQUAL_UINT32(5000, HubProtocol::streetIntervalMs(true));
-  TEST_ASSERT_EQUAL_UINT32(60000, HubProtocol::streetIntervalMs(false));
+  TEST_ASSERT_EQUAL_UINT32(600000, HubProtocol::streetIntervalMs(false));
 }
 
 void test_device_id_from_mac() {

@@ -64,7 +64,7 @@ void ConnectivityManager::begin(CommandInbox &commands) {
   snprintf(topicCommand, sizeof(topicCommand), "public-lighting/%s/cmd", id);
 
   if (mqttEnabled) {
-    wifiClient.setCACert(ISRG_ROOT_X1_PEM);
+    wifiClient.setCACert(BROKER_ROOT_CA_PEM);
     wifiClient.setHandshakeTimeout(Config::TLS_HANDSHAKE_TIMEOUT_S);
     mqtt.setServer(MQTT_HOST, MQTT_PORT);
     mqtt.setBufferSize(Config::MQTT_BUFFER_SIZE);

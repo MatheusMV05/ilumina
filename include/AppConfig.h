@@ -27,7 +27,7 @@
 #define MQTT_HOST ""
 #endif
 #ifndef MQTT_PORT
-#define MQTT_PORT 8883  // TLS (HiveMQ Cloud)
+#define MQTT_PORT 8883  // TLS (EMQX Cloud)
 #endif
 #ifndef MQTT_USERNAME
 #define MQTT_USERNAME ""
