@@ -2,7 +2,7 @@
 
 // Configuração do projeto acadêmico, versionada por decisão do grupo. O repositório é público.
 
-#define WIFI_NETWORKS {{"uaifai-brum", "bemvindoaocesar"}, {"uaifai-tiradenes", "bemvindoaocesar"}}
+#define WIFI_NETWORKS {{"uaifai-brum", "bemvindoaocesar"}, {"uaifai-tiradentes", "bemvindoaocesar"}}
 
 // Credencial do poste no EMQX Cloud: cadastrar a mesma em Access Control > Authentication
 #define MQTT_ENABLED true
