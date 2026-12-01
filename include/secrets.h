@@ -4,9 +4,9 @@
 
 #define WIFI_NETWORKS {{"uaifai-brum", "bemvindoaocesar"}, {"uaifai-tiradenes", "bemvindoaocesar"}}
 
-// Preencher depois de criar o cluster no EMQX Cloud (credencial do poste)
+// Credencial do poste no EMQX Cloud: cadastrar a mesma em Access Control > Authentication
 #define MQTT_ENABLED true
 #define MQTT_HOST "z00cfb6f.ala.us-east-1.emqxsl.com"
 #define MQTT_PORT 8883
-#define MQTT_USERNAME ""
-#define MQTT_PASSWORD ""
+#define MQTT_USERNAME "poste"
+#define MQTT_PASSWORD "c31abe8c7f887ac0f3a746290ffc55c6"
