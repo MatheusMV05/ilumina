@@ -126,7 +126,17 @@ void ConnectivityManager::handleWifi(uint32_t now) {
     // Varre as redes e conecta na conhecida de sinal mais forte (bloqueia alguns segundos,
     // só nesta tarefa). A senha nunca é impressa.
     if (wifiMulti.run(Config::WIFI_CONNECT_TIMEOUT_MS) != WL_CONNECTED) {
-      Serial.println("[WIFI] Nenhuma rede conhecida disponivel. Nova tentativa em breve.");
+      // O WiFiMulti insiste sempre na de sinal mais forte, mesmo que ela recuse a conexão:
+      // a cada falha, tenta também uma rede da lista, em rodízio
+      constexpr uint8_t COUNT = sizeof(NETWORKS) / sizeof(NETWORKS[0]);
+      const WifiNetwork &fallback = NETWORKS[fallbackNetwork];
+      fallbackNetwork = HubProtocol::nextNetwork(fallbackNetwork, COUNT);
+      if (fallback.ssid && strlen(fallback.ssid) > 0) {
+        Serial.printf("[WIFI] Tentando \"%s\"\n", fallback.ssid);
+        WiFi.disconnect();
+        WiFi.begin(fallback.ssid, fallback.password);
+        WiFi.waitForConnectResult(Config::WIFI_CONNECT_TIMEOUT_MS);
+      }
     }
   }
 }

@@ -208,7 +208,7 @@ constexpr uint32_t MQTT_RETRY_INTERVAL_MS = 15000;
 constexpr uint16_t MQTT_SOCKET_TIMEOUT_S = 3;
 // Cabe o estado completo do painel (tópico state) mais cabeçalho e nome do tópico
 constexpr uint16_t MQTT_BUFFER_SIZE = 8192 + 256;
-// Relógio por NTP: o TLS precisa da data certa para validar o certificado do broker
+// Relógio por NTP. O core do ESP32 não valida datas de certificado, só a cadeia
 constexpr long NTP_GMT_OFFSET_S = -3 * 3600;  // Recife, sem horário de verão
 constexpr const char *NTP_SERVER_1 = "pool.ntp.org";
 constexpr const char *NTP_SERVER_2 = "time.google.com";

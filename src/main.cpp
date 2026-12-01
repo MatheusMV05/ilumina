@@ -152,7 +152,7 @@ void loop() {
     Serial.println("[NTP] Hora acertada");
   }
   if (inbox.takeStreetReset()) street.reset();
-  street.update(r, inputs.presenceDetected, network.wifiConnected(), now);
+  street.update(r, inputs.presenceDetected, now);
 
   bool mq135WarmingUp = now < Config::MQ135_WARMUP_MS;
   display.update(now, r, lighting, diagnostics, network, mq135WarmingUp);

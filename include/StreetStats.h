@@ -8,8 +8,7 @@
 // e como ficam temperatura e umidade. Acumula 24h por dia, mesmo com o painel fechado,
 // e grava na flash (NVS) para sobreviver a reinícios.
 //
-// Relógio: o ESP32 não tem RTC. A hora vem do painel (o navegador manda a hora dele ao abrir)
-// ou do NTP quando o Wi-Fi do roteador está conectado. Sem hora certa nada é registrado,
+// Relógio: o ESP32 não tem RTC. A hora vem do NTP (ConnectivityManager). Sem hora certa nada é registrado,
 // porque não daria para saber em que faixa de horário a amostra cai.
 class StreetStats {
  public:
@@ -30,7 +29,7 @@ class StreetStats {
 
   void begin();
   // Chamado a cada volta do loop; presença já combinada (HC-SR04 ou IR, nunca o som)
-  void update(const SensorReadings &r, bool presence, bool wifiConnected, uint32_t now);
+  void update(const SensorReadings &r, bool presence, uint32_t now);
 
   // Hora vinda do painel: epoch em ms (UTC) e fuso em minutos (ex.: -180 para Brasília)
   void setClock(int64_t epochMs, int16_t tzMinutes);
@@ -46,7 +45,6 @@ class StreetStats {
   Bucket buckets[HOURS];
   int16_t tzMinutes = -180;
   uint32_t sinceEpoch = 0;  // primeira amostra registrada (para o painel dizer "desde quando")
-  bool ntpStarted = false;
   bool dirty = false;
   bool lastPresence = false;
   uint32_t presenceOffSince = 0;

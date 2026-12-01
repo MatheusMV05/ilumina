@@ -43,8 +43,8 @@ nuvem).
   retidas expiram em 3 dias, sem SLA).
 - HiveMQ Cloud exige TLS: o ESP32 usa porta 8883 com o certificado raiz do Let's Encrypt
   (ISRG Root X1). O navegador usa MQTT sobre WebSocket seguro (`wss://`, porta 8884).
-- TLS valida a data do certificado, então o ESP32 precisa acertar o relógio (NTP) antes de
-  conectar ao broker.
+- O ESP32 acerta o relógio (NTP) antes de conectar ao broker. Correção após revisão: o core usado
+  não valida datas de certificado, só a cadeia, então essa espera não é exigência do TLS.
 - Prazo: relatório e Git em 03/12, apresentação em 12/12.
 
 ## Abordagens consideradas

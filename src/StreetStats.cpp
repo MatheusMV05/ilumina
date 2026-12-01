@@ -71,13 +71,7 @@ int StreetStats::currentHour() const {
   return static_cast<int>((local / 3600) % 24);
 }
 
-void StreetStats::update(const SensorReadings &r, bool presence, bool wifiConnected, uint32_t now) {
-  // Com o Wi-Fi do roteador, o NTP mantém a hora certa sem depender do painel
-  if (wifiConnected && !ntpStarted) {
-    configTime(0, 0, "pool.ntp.org", "time.google.com");
-    ntpStarted = true;
-  }
-
+void StreetStats::update(const SensorReadings &r, bool presence, uint32_t now) {
   // Passagem = começo de um movimento depois de um intervalo sem ninguém, para uma pessoa
   // parada à frente do sensor não contar várias vezes
   if (presence && !lastPresence &&

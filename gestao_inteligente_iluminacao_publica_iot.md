@@ -824,9 +824,9 @@ pode bloquear as funções locais.
 -   Sem nenhuma rede ao alcance, segue em `MODO LOCAL` e tenta de novo
     periodicamente, sem bloquear o loop.
 -   Nunca imprimir senha no Serial Monitor.
--   Depois de conectar, acerta o relógio por NTP (fuso -3 h). O TLS do
-    broker só valida o certificado com a data certa, então o MQTT espera
-    o relógio.
+-   Depois de conectar, acerta o relógio por NTP (fuso -3 h). O MQTT
+    espera o relógio. O core do ESP32 valida a cadeia do certificado do
+    broker, mas não as datas: um certificado expirado seria aceito.
 
 ### 11.2 MQTT com o hub na nuvem
 

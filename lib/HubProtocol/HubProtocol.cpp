@@ -16,4 +16,8 @@ void formatDeviceId(const uint8_t mac[6], char *out, size_t size) {
   snprintf(out, size, "poste-%02x%02x%02x", mac[3], mac[4], mac[5]);
 }
 
+uint8_t nextNetwork(uint8_t current, uint8_t count) {
+  return count == 0 ? 0 : (current + 1) % count;
+}
+
 }  // namespace HubProtocol

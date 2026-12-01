@@ -20,4 +20,7 @@ uint32_t streetIntervalMs(bool watched);  // 5 s assistindo, 60 s sem
 // "poste-" + 3 últimos bytes do MAC em hexadecimal minúsculo, ex.: poste-ab0c9e
 void formatDeviceId(const uint8_t mac[6], char *out, size_t size);
 
+// Próxima rede a tentar quando a de sinal mais forte falha (rodízio)
+uint8_t nextNetwork(uint8_t current, uint8_t count);
+
 }  // namespace HubProtocol

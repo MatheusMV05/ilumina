@@ -25,6 +25,13 @@ void test_device_id_from_mac() {
   TEST_ASSERT_EQUAL_STRING("poste-ab0c9e", id);
 }
 
+void test_fallback_tries_every_network_in_turn() {
+  TEST_ASSERT_EQUAL_UINT8(1, HubProtocol::nextNetwork(0, 2));
+  TEST_ASSERT_EQUAL_UINT8(0, HubProtocol::nextNetwork(1, 2));
+  TEST_ASSERT_EQUAL_UINT8(0, HubProtocol::nextNetwork(0, 1));
+  TEST_ASSERT_EQUAL_UINT8(0, HubProtocol::nextNetwork(0, 0));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_not_watched_before_first_watch);
@@ -33,5 +40,6 @@ int main() {
   RUN_TEST(test_window_survives_millis_wrap);
   RUN_TEST(test_intervals);
   RUN_TEST(test_device_id_from_mac);
+  RUN_TEST(test_fallback_tries_every_network_in_turn);
   return UNITY_END();
 }
