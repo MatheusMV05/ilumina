@@ -4,7 +4,7 @@ import { LockKeyIcon, SignInIcon } from "@phosphor-icons/react";
 import { useMqtt } from "../mqtt/MqttProvider";
 import { Widget } from "./Widget";
 
-// Login com a credencial do painel no HiveMQ Cloud. A senha é digitada aqui e não vai no
+// Login com a credencial do painel no EMQX Cloud. A senha é digitada aqui e não vai no
 // código publicado; quem decide se ela vale é o próprio broker.
 export function Login() {
   const { login, status, error } = useMqtt();
