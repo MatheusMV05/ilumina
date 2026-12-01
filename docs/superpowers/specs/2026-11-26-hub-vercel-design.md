@@ -45,6 +45,7 @@ nuvem).
   (ISRG Root X1). O navegador usa MQTT sobre WebSocket seguro (`wss://`, porta 8884).
 - O ESP32 acerta o relógio (NTP) antes de conectar ao broker. Correção após revisão: o core usado
   não valida datas de certificado, só a cadeia, então essa espera não é exigência do TLS.
+  Sem NTP em 60 s, o poste conecta assim mesmo (decidido pelo usuário em 01/12).
 - Prazo: relatório e Git em 03/12, apresentação em 12/12.
 
 ## Abordagens consideradas

@@ -103,6 +103,7 @@ void ConnectivityManager::handleWifi(uint32_t now) {
   if (WiFi.status() == WL_CONNECTED) {
     if (!wifiUp) {
       strlcpy(ssid, WiFi.SSID().c_str(), sizeof(ssid));
+      wifiUpSinceMs = now;
       wifiUp = true;
       Serial.printf("[WIFI] Conectado a \"%s\". IP: %s\n", ssid, WiFi.localIP().toString().c_str());
       if (!ntpStarted) {
@@ -155,7 +156,7 @@ void ConnectivityManager::handleMqtt(uint32_t now) {
     if (lastMqttAttemptMs != 0 && now - lastMqttAttemptMs < Config::MQTT_RETRY_INTERVAL_MS) {
       return;
     }
-    if (!clockSynced()) {
+    if (!HubProtocol::mayConnect(clockSynced(), wifiUpSinceMs, now)) {
       if (lastNtpLogMs == 0 || now - lastNtpLogMs >= Config::NTP_WAIT_LOG_MS) {
         lastNtpLogMs = now | 1;
         Serial.println("[NTP] Aguardando hora certa para conectar ao broker");

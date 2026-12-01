@@ -180,7 +180,7 @@ ESP32 (poste) ── MQTT/TLS 8883 ──► HiveMQ Cloud ◄── MQTT/WSS 888
 Ao ligar, o poste:
 
 1. entra em `uaifai-brum` ou `uaifai-tiradenes`, a que estiver ao alcance;
-2. acerta o relógio por NTP (o MQTT espera a hora certa; este core valida a cadeia do certificado, não as datas);
+2. acerta o relógio por NTP (o MQTT espera até 60 s pela hora certa e depois conecta assim mesmo; este core valida a cadeia do certificado, não as datas);
 3. conecta ao HiveMQ Cloud e passa a aparecer no hub como conectado.
 
 Sem internet, a iluminação segue funcionando e o OLED segue mostrando o estado; só o hub fica sem dados.
