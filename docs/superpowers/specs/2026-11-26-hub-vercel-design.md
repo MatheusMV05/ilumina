@@ -23,7 +23,7 @@ nuvem).
 
 ## Objetivos
 
-- Ao ligar, o ESP32 entra em `uaifai-brum` ou `uaifai-tiradenes` (o que estiver disponível)
+- Ao ligar, o ESP32 entra em `uaifai-brum` ou `uaifai-tiradentes` (o que estiver disponível)
   e se conecta ao broker sem nenhuma ação manual.
 - O hub lista os postes conectados (online/offline, saúde resumida) e abre o painel de cada um.
 - O painel do hub mostra os mesmos dados do painel atual, em tempo real, e envia os mesmos
@@ -108,7 +108,7 @@ por poste; uma hora por dia de painel aberto soma ~0,6 GB/mês (envio + recebime
   novo no hub.
 - **Ritmo adaptativo** e comando `watch`, como descrito acima.
 - Sai a descoberta por mDNS (o broker agora tem endereço fixo na nuvem).
-- Nomes exatos das redes: `uaifai-brum` e `uaifai-tiradenes` (confirmado pelo usuário).
+- Nomes exatos das redes: `uaifai-brum` e `uaifai-tiradentes` (confirmado pelo usuário).
 - `secrets.example.h` traz os nomes das redes e o host do broker, nunca as senhas.
 - A pasta `web/` fica intocada em `main` até o merge. O README aponta para o hub.
 

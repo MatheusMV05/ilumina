@@ -4,7 +4,7 @@
 // include/secrets.h é versionado e o repositório é público.
 
 // Redes Wi-Fi: o poste entra na que estiver ao alcance. Sem nenhuma, opera só em modo local.
-#define WIFI_NETWORKS {{"uaifai-brum", "SENHA-DA-REDE"}, {"uaifai-tiradenes", "SENHA-DA-REDE"}}
+#define WIFI_NETWORKS {{"uaifai-brum", "SENHA-DA-REDE"}, {"uaifai-tiradentes", "SENHA-DA-REDE"}}
 
 // Broker MQTT na nuvem (EMQX Cloud): endereço do cluster, sem "mqtts://" nem porta
 #define MQTT_ENABLED true

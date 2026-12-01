@@ -818,7 +818,7 @@ pode bloquear as funções locais.
 
 -   As redes conhecidas ficam em `WIFI_NETWORKS`, no arquivo local
     `include/secrets.h`, fora do controle de versão. Hoje:
-    `uaifai-brum` e `uaifai-tiradenes`.
+    `uaifai-brum` e `uaifai-tiradentes`.
 -   O firmware usa `WiFiMulti`: entra na rede conhecida de sinal mais
     forte e, se ela cair, tenta de novo em qualquer uma delas.
 -   Sem nenhuma rede ao alcance, segue em `MODO LOCAL` e tenta de novo
