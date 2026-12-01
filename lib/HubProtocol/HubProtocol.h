@@ -14,8 +14,8 @@ constexpr uint32_t WATCH_WINDOW_MS = 30000;
 // Subtração sem sinal: continua certa quando o millis() dá a volta (~49 dias)
 bool isWatched(uint32_t lastWatchMs, bool everWatched, uint32_t nowMs);
 
-uint32_t stateIntervalMs(bool watched);   // 1 s assistindo, 30 s sem
-uint32_t streetIntervalMs(bool watched);  // 5 s assistindo, 60 s sem
+uint32_t stateIntervalMs(bool watched);   // 1 s assistindo, 5 min sem
+uint32_t streetIntervalMs(bool watched);  // 5 s assistindo, 10 min sem
 
 // "poste-" + 3 últimos bytes do MAC em hexadecimal minúsculo, ex.: poste-ab0c9e
 void formatDeviceId(const uint8_t mac[6], char *out, size_t size);

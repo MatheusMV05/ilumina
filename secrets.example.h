@@ -6,9 +6,9 @@
 // Redes Wi-Fi: o poste entra na que estiver ao alcance. Sem nenhuma, opera só em modo local.
 #define WIFI_NETWORKS {{"uaifai-brum", "SENHA-DA-REDE"}, {"uaifai-tiradenes", "SENHA-DA-REDE"}}
 
-// Broker MQTT na nuvem (HiveMQ Cloud): endereço do cluster, sem "mqtts://" nem porta
+// Broker MQTT na nuvem (EMQX Cloud): endereço do cluster, sem "mqtts://" nem porta
 #define MQTT_ENABLED true
-#define MQTT_HOST "SEU-CLUSTER.s1.eu.hivemq.cloud"
+#define MQTT_HOST "SEU-ENDERECO.emqxsl.com"
 #define MQTT_PORT 8883
 #define MQTT_USERNAME "credencial-do-poste"
 #define MQTT_PASSWORD "senha-da-credencial"

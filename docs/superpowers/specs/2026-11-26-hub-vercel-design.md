@@ -2,6 +2,14 @@
 
 Data: 26/11/2026. Branches: `main` (firmware) e `feat/hub-central` (hub).
 
+
+> **Atualização de 01/12/2026 (prevalece sobre o texto abaixo):** o HiveMQ Cloud Serverless
+> fechou para novos clusters e termina em 31/12/2026. O broker passou a ser o **EMQX Cloud
+> Serverless**: TLS na 8883 com a raiz DigiCert Global Root G2, WebSocket seguro na 8084
+> (`/mqtt`), franquia de 1 GB/mês. Sem ninguém assistindo, `state` sai a cada 5 min e `street`
+> a cada 10 min. A estimativa de tráfego abaixo estava errada: parado ~0,25 GB/mês com os
+> ritmos novos, mais ~43 MB por hora de painel aberto.
+
 ## Intenção
 
 Um hub sempre no ar, publicado na Vercel, onde aparece cada poste que ligou e se

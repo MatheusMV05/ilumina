@@ -23,7 +23,7 @@ Um protótipo de iluminação pública adaptativa com **ESP32, sensores, diagnó
 
 O **Ilumina** é um projeto acadêmico de **gestão inteligente da iluminação pública com IoT**. Em vez de manter as luminárias na potência máxima o tempo todo, o sistema adapta sua intensidade à luminosidade ambiente e à presença de pessoas ou objetos.
 
-Um **ESP32** lê os sensores, controla **quatro LEDs que simulam postes**, mostra informações no **display OLED SSD1306** e se conecta sozinho, por **MQTT com TLS**, a um **hub na nuvem** (Vercel + HiveMQ Cloud), onde cada poste conectado aparece com seu painel e pode ser gerenciado a distância.
+Um **ESP32** lê os sensores, controla **quatro LEDs que simulam postes**, mostra informações no **display OLED SSD1306** e se conecta sozinho, por **MQTT com TLS**, a um **hub na nuvem** (Vercel + EMQX Cloud), onde cada poste conectado aparece com seu painel e pode ser gerenciado a distância.
 
 > [!IMPORTANT]
 > **A iluminação funciona sem internet.** Wi-Fi e MQTT não são necessários para a lógica de controle: mesmo sem conexão com o roteador, o ESP32 continua operando os LEDs localmente.
@@ -111,7 +111,7 @@ flowchart LR
     C --> LEDs
     V --> OLED
     V --> MQTT
-    MQTT <--> BROKER["HiveMQ Cloud"]
+    MQTT <--> BROKER["EMQX Cloud"]
     BROKER <--> HUB["Hub na Vercel"]
 ```
 
@@ -144,8 +144,8 @@ Edite `include/secrets.h`:
 // O poste entra na primeira rede conhecida que estiver ao alcance
 #define WIFI_NETWORKS {{"uaifai-brum", "SENHA"}, {"uaifai-tiradenes", "SENHA"}}
 
-// Credencial do poste no HiveMQ Cloud
-#define MQTT_HOST "SEU-CLUSTER.s1.eu.hivemq.cloud"
+// Credencial do poste no EMQX Cloud
+#define MQTT_HOST "SEU-ENDERECO.emqxsl.com"
 #define MQTT_PORT 8883
 #define MQTT_USERNAME "credencial-do-poste"
 #define MQTT_PASSWORD "senha-da-credencial"
@@ -171,17 +171,17 @@ As dependências, incluindo **Adafruit SSD1306**, **Adafruit GFX**, **DHT sensor
 
 ## 🫧 Hub na nuvem
 
-O painel não roda mais no ESP32. Ele fica no **hub**, publicado na Vercel a partir da branch [`feat/hub-central`](../../tree/feat/hub-central) (pasta `hub/`), e conversa com os postes pelo broker **HiveMQ Cloud**.
+O painel não roda mais no ESP32. Ele fica no **hub**, publicado na Vercel a partir da branch [`feat/hub-central`](../../tree/feat/hub-central) (pasta `hub/`), e conversa com os postes pelo broker **EMQX Cloud**.
 
 ```text
-ESP32 (poste) ── MQTT/TLS 8883 ──► HiveMQ Cloud ◄── MQTT/WSS 8884 ── navegador (hub na Vercel)
+ESP32 (poste) ── MQTT/TLS 8883 ──► EMQX Cloud ◄── MQTT/WSS 8084 ── navegador (hub na Vercel)
 ```
 
 Ao ligar, o poste:
 
 1. entra em `uaifai-brum` ou `uaifai-tiradenes`, a que estiver ao alcance;
 2. acerta o relógio por NTP (o MQTT espera até 60 s pela hora certa e depois conecta assim mesmo; este core valida a cadeia do certificado, não as datas);
-3. conecta ao HiveMQ Cloud e passa a aparecer no hub como conectado.
+3. conecta ao EMQX Cloud e passa a aparecer no hub como conectado.
 
 Sem internet, a iluminação segue funcionando e o OLED segue mostrando o estado; só o hub fica sem dados.
 
@@ -229,11 +229,11 @@ Prefixo `public-lighting/{DEVICE_ID}/`:
 | `availability` | poste → hub | `online` / `offline` (testamento), retido | na conexão e na queda |
 | `status` | poste → hub | saúde dos componentes, retido | 60 s |
 | `telemetry` | poste → hub | resumo das leituras | 15 s |
-| `state` | poste → hub | estado completo do painel, retido | **1 s com o painel aberto, 30 s sem** |
-| `street` | poste → hub | estatísticas da rua, retido | **5 s com o painel aberto, 60 s sem** |
+| `state` | poste → hub | estado completo do painel, retido | **1 s com o painel aberto, 5 min sem** |
+| `street` | poste → hub | estatísticas da rua, retido | **5 s com o painel aberto, 10 min sem** |
 | `cmd` | hub → poste | comandos JSON (`lamp`, `lamps_check`, `test`, `confirm`, `street_reset`, `watch`) | sob demanda |
 
-O painel aberto envia `{"type":"watch"}` a cada 10 s. O poste só publica rápido até 30 s depois do último, o que mantém o uso dentro da franquia gratuita do HiveMQ (10 GB/mês). Os comandos são validados no poste (`src/CommandInbox.cpp`) antes de chegar à iluminação.
+O painel aberto envia `{"type":"watch"}` a cada 10 s. O poste só publica rápido até 30 s depois do último, o que mantém o uso dentro da franquia gratuita do EMQX (1 GB/mês). Os comandos são validados no poste (`src/CommandInbox.cpp`) antes de chegar à iluminação.
 
 A conectividade roda numa tarefa própria: quedas de Wi-Fi ou do broker não impedem o controle local da iluminação.
 

@@ -830,10 +830,10 @@ pode bloquear as funções locais.
 
 ### 11.2 MQTT com o hub na nuvem
 
-O poste conecta ao broker **HiveMQ Cloud** por MQTT com TLS (porta 8883,
-certificado raiz ISRG Root X1 em `include/Certificates.h`). O painel
+O poste conecta ao broker **EMQX Cloud** por MQTT com TLS (porta 8883,
+certificado raiz DigiCert Global Root G2 em `include/Certificates.h`). O painel
 fica no **hub**, publicado na Vercel, que fala com o mesmo broker pelo
-navegador (MQTT sobre WebSocket seguro, porta 8884). O ESP32 não serve
+navegador (MQTT sobre WebSocket seguro, porta 8084). O ESP32 não serve
 mais página nem cria rede própria.
 
 Configurações em `include/secrets.h`:
@@ -898,9 +898,9 @@ Regras:
     `AUTO`.
 -   **Ritmo adaptativo:** o painel aberto de um poste envia `watch` a
     cada 10 s. Até 30 s depois do último, o poste publica `state` a cada
-    1 s e `street` a cada 5 s; sem ninguém assistindo, a cada 30 s e
-    60 s. Isso mantém um poste dentro da franquia gratuita do HiveMQ
-    (10 GB/mês). As regras ficam em `lib/HubProtocol`, com testes
+    1 s e `street` a cada 5 s; sem ninguém assistindo, a cada 5 min e
+    10 min. Isso mantém um poste dentro da franquia gratuita do EMQX
+    (1 GB/mês). As regras ficam em `lib/HubProtocol`, com testes
     nativos (`pio test -e native`).
 
 ------------------------------------------------------------------------
