@@ -155,7 +155,7 @@ Edite `include/secrets.h`:
 ```
 
 > [!CAUTION]
-> `include/secrets.h` é ignorado pelo Git e o repositório é público: **senhas só nesse arquivo**.
+> `include/secrets.h` é versionado por decisão do grupo, e o repositório é público: tudo o que for commitado nele fica visível para qualquer pessoa.
 
 ### 3. Compile e envie ao ESP32
 
