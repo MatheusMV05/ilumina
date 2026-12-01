@@ -1,7 +1,7 @@
 #pragma once
 
 // Copie este arquivo para include/secrets.h e preencha com seus dados.
-// include/secrets.h está no .gitignore: nunca versione senhas.
+// include/secrets.h é versionado e o repositório é público.
 
 // Redes Wi-Fi: o poste entra na que estiver ao alcance. Sem nenhuma, opera só em modo local.
 #define WIFI_NETWORKS {{"uaifai-brum", "SENHA-DA-REDE"}, {"uaifai-tiradenes", "SENHA-DA-REDE"}}
