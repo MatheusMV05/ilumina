@@ -6,3 +6,7 @@
 include/secrets.h
 .DS_Store
 tools/logs/
+
+# Gerados pelo npm (ficam no disco ao trocar de branch)
+node_modules/
+dist/
