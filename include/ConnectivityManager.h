@@ -99,7 +99,7 @@ class ConnectivityManager {
 
   Outbox outbox[SLOT_COUNT] = {
       {"", telemetryBuffer, sizeof(telemetryBuffer), false, false},
-      {"", statusBuffer, sizeof(statusBuffer), false, false},
+      {"", statusBuffer, sizeof(statusBuffer), true, false},
       {"", stateBuffer, sizeof(stateBuffer), true, false},
       {"", streetBuffer, sizeof(streetBuffer), true, false},
   };
